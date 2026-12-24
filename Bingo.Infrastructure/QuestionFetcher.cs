@@ -1,35 +1,43 @@
-﻿using System.Text;
+using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace Bingo.Infrastructure;
 
 public class QuestionFetcher
 {
+    private static readonly Regex FlightChunkPattern = new(
+        @"self\.__next_f\.push\(\s*\[\s*1\s*,\s*(?<payload>""(?:\\.|[^""\\])*"")\s*\]\s*\)",
+        RegexOptions.Singleline | RegexOptions.Compiled);
+
+    private static readonly Regex TextReferencePattern = new(
+        @"""\$(?<id>[0-9a-f]+)""",
+        RegexOptions.Compiled);
+
     public static string? ExtractQuestionJson(string html, int questionId)
     {
-        var chunkPattern = new Regex(@"self\.__next_f\.push\(\[1,""(.*?)""\]\)", RegexOptions.Singleline);
+        var combined = ExtractFlightPayload(html);
+        if (combined.Length == 0)
+            return null;
 
-        var sb = new StringBuilder();
-        foreach (Match m in chunkPattern.Matches(html))
-            sb.Append(Regex.Unescape(m.Groups[1].Value));
-        var combined = sb.ToString();
-
-        // ищем именно "question":{"id":<questionId>, а не первый попавшийся
         var key = $"\"question\":{{\"id\":{questionId},";
-        var keyPos = combined.IndexOf(key, StringComparison.Ordinal);
-        if (keyPos == -1)
+        var keyPosition = combined.IndexOf(key, StringComparison.Ordinal);
+        if (keyPosition < 0)
             return null;
 
-        var objStart = keyPos + "\"question\":".Length;
-        var questionJson = ExtractBalanced(combined, objStart);
-        if (questionJson == null)
+        var objectStart = keyPosition + "\"question\":".Length;
+        var questionJson = ExtractBalanced(combined, objectStart, '{', '}');
+        if (questionJson is null)
             return null;
 
-        // tour бывает ссылкой "$5:props:..." - тогда берём объект tour, который идёт после вопроса
+        // On some GotQuestions pages tour is represented by a Flight reference.
         if (Regex.IsMatch(questionJson, @"""tour""\s*:\s*""\$[^""]*"""))
         {
-            var tourJson = ExtractObjectByKey(combined.Substring(objStart), "\"tour\":{\"id\":");
-            if (tourJson != null)
+            var tourJson = ExtractObjectByKey(
+                combined[objectStart..],
+                "\"tour\":{\"id\":");
+
+            if (tourJson is not null)
             {
                 questionJson = Regex.Replace(
                     questionJson,
@@ -38,104 +46,131 @@ public class QuestionFetcher
             }
         }
 
-        return ResolveTextRefs(questionJson, combined);
+        return ResolveTextReferences(questionJson, combined);
     }
-    
-        /// <summary>
-    /// Извлекает JSON-массив вопросов со страницы поиска
-    /// ("initialData":{"questions":[...]}).
+
+    /// <summary>
+    /// Extracts initialData.questions from a Next.js Flight payload.
     /// </summary>
     public static string? ExtractQuestionsArrayJson(string html)
     {
-        var chunkPattern = new Regex(
-            @"self\.__next_f\.push\(\[1,""(.*?)""\]\)",
-            RegexOptions.Singleline
-        );
-
-        var combined = string.Empty;
-        foreach (Match m in chunkPattern.Matches(html))
-            combined += Regex.Unescape(m.Groups[1].Value);
-
-        string? arrayJson = ExtractBalancedByKey(combined, "\"questions\":[", '[', ']');
-        if (arrayJson == null)
+        var combined = ExtractFlightPayload(html);
+        if (combined.Length == 0)
             return null;
 
-        return ResolveTextRefs(arrayJson, combined);
-    }
-
-    private static string? ExtractBalancedByKey(string src, string key, char open, char close)
-    {
-        int keyPos = src.IndexOf(key, StringComparison.Ordinal);
-        if (keyPos == -1)
+        const string initialDataKey = "\"initialData\"";
+        var keyPosition = combined.IndexOf(initialDataKey, StringComparison.Ordinal);
+        if (keyPosition < 0)
             return null;
 
-        // key заканчивается открывающей скобкой (например "\"questions\":[")
-        int objStart = keyPos + key.Length - 1;
-        return ExtractBalanced(src, objStart, open, close);
-    }
+        var objectStart = combined.IndexOf('{', keyPosition + initialDataKey.Length);
+        if (objectStart < 0)
+            return null;
 
-    // было: private static string? ExtractBalanced(string src, int start)
-    // добавляем необязательные параметры скобок, поведение по умолчанию не меняется
-    private static string? ExtractBalanced(string src, int start, char open = '{', char close = '}')
-    {
-        int depth = 0;
-        bool inString = false;
-        bool escape = false;
+        var initialDataJson = ExtractBalanced(combined, objectStart, '{', '}');
+        if (initialDataJson is null)
+            return null;
 
-        for (int i = start; i < src.Length; i++)
+        try
         {
-            char c = src[i];
-
-            if (escape) { escape = false; continue; }
-            if (c == '\\' && inString) { escape = true; continue; }
-            if (c == '"') { inString = !inString; continue; }
-            if (inString) continue;
-
-            if (c == open) depth++;
-            else if (c == close)
+            using var document = JsonDocument.Parse(initialDataJson);
+            if (!document.RootElement.TryGetProperty("questions", out var questions)
+                || questions.ValueKind != JsonValueKind.Array)
             {
-                depth--;
-                if (depth == 0)
-                    return src.Substring(start, i - start + 1);
+                return null;
             }
+
+            return ResolveTextReferences(questions.GetRawText(), combined);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private static string ExtractFlightPayload(string html)
+    {
+        var builder = new StringBuilder();
+
+        foreach (Match match in FlightChunkPattern.Matches(html))
+        {
+            var payload = JsonSerializer.Deserialize<string>(match.Groups["payload"].Value);
+            if (payload is not null)
+                builder.Append(payload);
+        }
+
+        return builder.ToString();
+    }
+
+    private static string? ExtractBalanced(
+        string source,
+        int start,
+        char openingBracket,
+        char closingBracket)
+    {
+        if (start < 0 || start >= source.Length || source[start] != openingBracket)
+            return null;
+
+        var depth = 0;
+        var inString = false;
+        var escaped = false;
+
+        for (var i = start; i < source.Length; i++)
+        {
+            var current = source[i];
+
+            if (escaped)
+            {
+                escaped = false;
+                continue;
+            }
+
+            if (inString && current == '\\')
+            {
+                escaped = true;
+                continue;
+            }
+
+            if (current == '"')
+            {
+                inString = !inString;
+                continue;
+            }
+
+            if (inString)
+                continue;
+
+            if (current == openingBracket)
+                depth++;
+            else if (current == closingBracket && --depth == 0)
+                return source[start..(i + 1)];
         }
 
         return null;
     }
 
-    // Ищет ключ в тексте и возвращает JSON-объект-значение.
-    // afterKey — сколько символов пропустить после начала ключа, чтобы попасть на '{'.
-    private static string? ExtractObjectByKey(string src, string key)
+    private static string? ExtractObjectByKey(string source, string key)
     {
-        int searchFrom = 0;
+        var searchFrom = 0;
 
         while (true)
         {
-            int keyPos = src.IndexOf(key, searchFrom, StringComparison.Ordinal);
-            if (keyPos == -1)
+            var keyPosition = source.IndexOf(key, searchFrom, StringComparison.Ordinal);
+            if (keyPosition < 0)
                 return null;
 
-            // Позиция открывающей скобки объекта — это символ '{' прямо в key
-            int objStart = src.IndexOf('{', keyPos + key.IndexOf('{'));
-            if (objStart == -1)
+            var objectStart = source.IndexOf('{', keyPosition + key.IndexOf('{'));
+            if (objectStart < 0)
                 return null;
 
-            string? candidate = ExtractBalanced(src, objStart);
-            if (candidate == null)
+            var candidate = ExtractBalanced(source, objectStart, '{', '}');
+            if (candidate is null)
                 return null;
 
-            // Для "tour" убеждаемся, что объект содержит поле "number" —
-            // это отличает его от {"id":N,"name":...} авторов/редакторов
-            if (key.StartsWith("\"tour\"") && !candidate.Contains("\"number\""))
+            if (key.StartsWith("\"tour\"", StringComparison.Ordinal)
+                && !candidate.Contains("\"number\"", StringComparison.Ordinal))
             {
-                searchFrom = keyPos + 1;
-                continue;
-            }
-
-            // Для "question" убеждаемся, что есть поле "text"
-            if (key.StartsWith("\"question\"") && !candidate.Contains("\"text\""))
-            {
-                searchFrom = keyPos + 1;
+                searchFrom = keyPosition + 1;
                 continue;
             }
 
@@ -143,104 +178,36 @@ public class QuestionFetcher
         }
     }
 
-    // Вырезает сбалансированный JSON-объект начиная с позиции start
-    private static string? ExtractBalanced(string src, int start)
+    private static string ResolveTextReferences(string json, string combinedPayload)
     {
-        int depth = 0;
-        bool inString = false;
-        bool escape = false;
+        var payloadBytes = Encoding.UTF8.GetBytes(combinedPayload);
 
-        for (int i = start; i < src.Length; i++)
+        return TextReferencePattern.Replace(json, match =>
         {
-            char c = src[i];
+            var referenceId = match.Groups["id"].Value;
+            var headerPattern = new Regex(
+                $@"(?:^|\\n){Regex.Escape(referenceId)}:T(?<length>\\d+),",
+                RegexOptions.Compiled);
 
-            if (escape)
+            var header = headerPattern.Match(combinedPayload);
+            if (!header.Success
+                || !int.TryParse(header.Groups["length"].Value, out var byteLength))
             {
-                escape = false;
-                continue;
+                return match.Value;
             }
 
-            if (c == '\\' && inString)
-            {
-                escape = true;
-                continue;
-            }
+            var textStart = header.Index + header.Length;
+            var byteStart = Encoding.UTF8.GetByteCount(combinedPayload, 0, textStart);
 
-            if (c == '"')
-            {
-                inString = !inString;
-                continue;
-            }
-
-            if (inString) continue;
-
-            if (c == '{') depth++;
-            else if (c == '}')
-            {
-                depth--;
-                if (depth == 0)
-                    return src.Substring(start, i - start + 1);
-            }
-        }
-
-        return null;
-    }
-
-    /// <summary>
-    /// Заменяет строковые ссылки вида "$18" на реальный текст из текстовых чанков.
-    /// Чанки имеют формат: 18:T797,текст здесь...
-    /// где 797 — длина текста в байтах UTF-8.
-    /// </summary>
-    private static string ResolveTextRefs(string json, string combined)
-    {
-        byte[] combinedBytes = Encoding.UTF8.GetBytes(combined);
-
-        return Regex.Replace(json, @"""(\$([0-9a-f]+))""", match =>
-        {
-            string refKey = match.Groups[2].Value;
-
-            var textChunk = new Regex(
-                $@"(?:^|\n){Regex.Escape(refKey)}:T[0-9]+,"
-            );
-
-            var cm = textChunk.Match(combined);
-            if (!cm.Success)
+            if (byteLength < 0 || byteStart + byteLength > payloadBytes.Length)
                 return match.Value;
 
-            var lenMatch = Regex.Match(cm.Value, @":T([0-9]+),");
-            if (!lenMatch.Success)
-                return match.Value;
+            var text = Encoding.UTF8.GetString(payloadBytes, byteStart, byteLength);
 
-            int byteLen = int.Parse(lenMatch.Groups[1].Value);
+            // GotQuestions may wrap highlighted fragments in HTML spans.
+            text = Regex.Replace(text, @"<[^>]+>", string.Empty);
 
-            int charStart = cm.Index + cm.Length;
-            int byteStart = Encoding.UTF8.GetByteCount(combined, 0, charStart);
-
-            if (byteStart + byteLen > combinedBytes.Length)
-                return match.Value;
-
-            // Ищем конец текстового блока: следующий маркер вида "\nNN:" или конец строки
-            // Текст идёт от charStart до следующего \nNN: где NN — число
-            var nextMarker = new Regex(@"\n[0-9a-f]+:[A-Z\[\""$]");
-            var nm = nextMarker.Match(combined, charStart);
-
-            string text;
-            if (nm.Success)
-                text = combined.Substring(charStart, nm.Index - charStart);
-            else
-                text = combined.Substring(charStart);
-
-            // Стрипаем HTML-теги (второй чанк может содержать <span class="hl">)
-            text = Regex.Replace(text, @"<[^>]+>", "");
-
-            string escaped = text
-                .Replace("\\", "\\\\")
-                .Replace("\"", "\\\"")
-                .Replace("\n", "\\n")
-                .Replace("\r", "\\r")
-                .Replace("\t", "\\t");
-
-            return $"\"{escaped}\"";
+            return JsonSerializer.Serialize(text);
         });
     }
 }
