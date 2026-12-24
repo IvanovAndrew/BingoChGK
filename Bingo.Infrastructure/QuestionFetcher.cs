@@ -186,7 +186,7 @@ public class QuestionFetcher
         {
             var referenceId = match.Groups["id"].Value;
             var headerPattern = new Regex(
-                $@"(?:^|\\n){Regex.Escape(referenceId)}:T(?<length>\\d+),",
+                $@"(?:^|\n){Regex.Escape(referenceId)}:T(?<length>\d+),",
                 RegexOptions.Compiled);
 
             var header = headerPattern.Match(combinedPayload);
