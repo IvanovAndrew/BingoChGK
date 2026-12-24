@@ -1,0 +1,5 @@
+node_modules
+dist
+.env
+/.idea/encodings.xml
+/.idea/vcs.xml
