@@ -1,17 +1,18 @@
-﻿using MediatR;
+﻿using Bingo.Domain;
+using MediatR;
 
 namespace Bingo.Application.GetBingoQuestion;
 
 public record NoBingoQuestionsEvent : INotification
 {
-    public long ChatId { get; init; }
-    public int BingoId { get; init; }
+    public UserId ChatId { get; init; }
+    public BingoId BingoId { get; init; }
 }
 
-public class NoBingoQuestionsEventHandler(ITelegramBot telegramBot) : INotificationHandler<NoBingoQuestionsEvent>
+public class NoBingoQuestionsEventHandler(IChatUI chatUi) : INotificationHandler<NoBingoQuestionsEvent>
 {
     public async Task Handle(NoBingoQuestionsEvent notification, CancellationToken cancellationToken)
     {
-        await telegramBot.SendTextMessageAsync(notification.ChatId, "There are no questions for the bingo", cancellationToken: cancellationToken);
+        await chatUi.Send(notification.ChatId, Screen.QuestionsNotFound(), cancellationToken);
     }
 }

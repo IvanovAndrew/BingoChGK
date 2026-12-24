@@ -1,89 +1,100 @@
 ﻿using System.Globalization;
-using System.Text;
 using Bingo.Domain;
 
 namespace Bingo.Application;
 
+public sealed record FormattedQuestion(string Markdown, IReadOnlyList<RichPhoto> Photos);
+
 internal static class QuestionFormatter
 {
-    private static readonly string[] EscapableSymbols =
-        { "_", "*", "[", "]", "(", ")", "~", "`", ">", "#", "+", "-", "=", "|", "{", "}", ".", "!" };
+    internal const string MaterialPictureId = "material";
+    
+    /// <summary>
+    /// true  - ответ спрятан в сворачиваемый блок (&lt;details&gt;), как "Скрыть ответ" на сайте;
+    /// false - запасной вариант: цитата, где каждое значение закрыто спойлером.
+    /// </summary>
+    private const bool CollapsibleAnswer = true;
 
-    internal static string FormatQuestion(Question question)
+    private static readonly CultureInfo Ru = new("ru-RU");
+
+    internal static FormattedQuestion FormatQuestion(Question question)
     {
-        var escapableQuestion = new EscapableQuestion(question);
+        var b = new RichMessageBuilder();
 
-        var stringBuilder = new StringBuilder();
-        stringBuilder.AppendLine(Bold(escapableQuestion.PackTitle));
-        stringBuilder.AppendLine(
-            EscapableQuestion.EscapeSymbols(question.Date.ToString("Y", new CultureInfo("Ru-ru"))));
-        stringBuilder.AppendLine();
-        stringBuilder.AppendLine(Bold($"Вопрос {escapableQuestion.Number}\\."));
+        // --- шапка ---
+        b.Raw($"{RichMessageBuilder.Bold(question.PackTitle)}  \n" +
+              RichMessageBuilder.Italic(question.Date.ToString("MMMM yyyy", Ru)));
 
-        if (!string.IsNullOrEmpty(escapableQuestion.AdditionalMaterialText))
+        b.Raw(Environment.NewLine);
+        b.Raw($"Вопрос {question.Number}");
+
+        // --- раздаточный материал (до текста вопроса) ---
+        var materialText = question.AdditionalMaterialText?.Replace("\\t", string.Empty)?.Trim() ?? string.Empty;
+        var hasText = !string.IsNullOrEmpty(materialText);
+        var hasPicture = question.AdditionalMaterialPictureUrl is not null;
+
+        if (hasText || hasPicture)
         {
-            stringBuilder.AppendLine();
-            stringBuilder.AppendLine($"{Italic("Раздаточный материал:")}");
-            stringBuilder.AppendLine($"{escapableQuestion.AdditionalMaterialText}");
+            b.Raw(RichMessageBuilder.Italic("Раздаточный материал:"));
+
+            if (hasPicture)
+                b.Image(MaterialPictureId);
+
+            if (hasText)
+                b.QuoteRaw(RichMessageBuilder.Escape(materialText).Replace("\n", "  \n"));
         }
 
-        stringBuilder.AppendLine();
-        stringBuilder.AppendLine($"{escapableQuestion.Text}");
+        // --- текст вопроса ---
+        b.Paragraph(question.Text);
 
-        stringBuilder.AppendLine();
-        stringBuilder.AppendLine($"{Spoiler(Bold("Ответ: ") + escapableQuestion.Answer)}");
-        if (!string.IsNullOrEmpty(escapableQuestion.AcceptedAnswer))
-        {
-            stringBuilder.AppendLine($"{Spoiler(Bold("Зачёт: ") + escapableQuestion.AcceptedAnswer)}");
-        }
+        // --- ответ ---
+        var answer = BuildAnswerMarkdown(question);
 
-        if (!string.IsNullOrEmpty(escapableQuestion.NotAcceptedAnswer))
-        {
-            stringBuilder.AppendLine($"{Spoiler(Bold("Незачёт: ") + escapableQuestion.NotAcceptedAnswer)}");
-        }
+        if (CollapsibleAnswer)
+            b.Details("Показать ответ", inner => inner.QuoteRaw(answer));
+        else
+            b.QuoteRaw(answer);
 
-        if (!string.IsNullOrEmpty(escapableQuestion.Comment))
-        {
-            stringBuilder.AppendLine();
-            stringBuilder.AppendLine($"{Spoiler(Bold("Комментарий: ") + escapableQuestion.Comment)}");
-        }
-
-        return stringBuilder.ToString();
-
-        string Italic(string s) => $"_{s}_";
-        string Bold(string s) => $"*{s}*";
-        string Spoiler(string s) => $"||{s}||";
+        return new FormattedQuestion(
+            b.Build(),
+            question.AdditionalMaterialPictureUrl is { } url
+                ? [new RichPhoto { Id = MaterialPictureId, Url = url }]
+                : []);
     }
 
-    private class EscapableQuestion
+    private static string BuildAnswerMarkdown(Question q)
     {
-        private readonly Question _question;
+        // В details значение подсвечиваем кодом, в запасном варианте закрываем спойлером
+        static string Value(string s) => CollapsibleAnswer
+            ? s
+            : RichMessageBuilder.SpoilerText(s);
 
-        internal EscapableQuestion(Question question)
+        static string Field(string label, string value)
+            => $"{RichMessageBuilder.Italic(label)} {Value(value)}";
+
+        var parts = new List<string> { Field("Ответ:", q.Answer) };
+
+        if (!string.IsNullOrEmpty(q.AcceptedAnswer))
+            parts.Add(Field("Зачёт:", q.AcceptedAnswer));
+
+        if (!string.IsNullOrEmpty(q.NotAcceptedAnswer))
+            parts.Add(Field("Незачёт:", q.NotAcceptedAnswer));
+
+        if (!string.IsNullOrEmpty(q.Comment))
+            parts.Add($"{RichMessageBuilder.Italic("Комментарий:")} {RichMessageBuilder.Escape(q.Comment)}");
+
+        if (q.Authors.Length > 0)
         {
-            _question = question;
+            var label = q.Authors.Length > 1 ? "Авторы:" : "Автор:";
+            parts.Add($"{RichMessageBuilder.Bold(label)} {RichMessageBuilder.Escape(string.Join(", ", q.Authors))}");
         }
 
-        internal int Number => _question.Number;
-        public string Text => EscapeSymbols(_question.Text);
-        public string AdditionalMaterialText => EscapeSymbols(_question.AdditionalMaterialText);
-        public string Answer => EscapeSymbols(_question.Answer);
-        public string AcceptedAnswer => EscapeSymbols(_question.AcceptedAnswer);
-        public string NotAcceptedAnswer => EscapeSymbols(_question.NotAcceptedAnswer);
-        public string Comment => EscapeSymbols(_question.Comment);
-        public string Note => EscapeSymbols(_question.Note);
-        public string PackTitle => EscapeSymbols(_question.PackTitle);
-        public DateOnly Date => _question.Date;
-
-        internal static string EscapeSymbols(string originalString)
+        if (q.Teams.Count > 0)
         {
-            string result = originalString?? string.Empty;
-            foreach (var symbolToReplace in EscapableSymbols)
-            {
-                result = result.Replace(symbolToReplace, $"\\{symbolToReplace}");
-            }
-
-            return result;
+            var takes = string.Join(" | ", q.CorrectAnswers.Zip(q.Teams, (c, t) => $"{c}/{t}"));
+            parts.Add($"{RichMessageBuilder.Bold("Взятия:")} {RichMessageBuilder.Escape(takes)}");
         }
+
+        return string.Join("\n\n", parts);
     }
 }

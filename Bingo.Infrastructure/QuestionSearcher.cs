@@ -19,43 +19,38 @@ internal class Labels
 
 public class QuestionSearcher(ILogger<QuestionSearcher> logger) : IQuestionSearcher
 {
-    private readonly ILogger _logger;
     private static readonly HttpClient HttpClient = new();
-    private const string DateTimeMask = "yyyy-MM-dd";
 
-    public async Task<List<Question>> GetQuestions(string query, DateOnly lastUpdate = default)
+    public async Task<IReadOnlyList<Question>> GetQuestions(SearchParameters parameters, CancellationToken cancellationToken = default)
     {
-        query = query?.Trim();
-
-        if (query.StartsWith("/"))
+        var word = parameters.Word.Trim();
+        if (word.StartsWith('/'))
         {
             return [];
         }
 
-        if (query.Length <= 4 && query.All(c => c != ' '))
+        if (word.Length is > 0 and <= 4 && !word.Contains(' '))
         {
-            query += $"\"{query}\"";
+            word += $"\"{word}\"";
         }
 
-        DateOnly? startPlayed = lastUpdate != default ? lastUpdate.AddDays(1) : null;
-
-        string url =
-            $"https://gotquestions.online/search?search={Uri.EscapeDataString(query)}&sSort=pDate&pSort=p&sortDirection=desc&editor=&solo=false&or=false&author=&fromD=0&toD=100&uD=true&fromTrueDL=0&toTrueDL=10&uDL=true&withdrawn=false&ansSearch=true&textSearch=false&commSearch=true&sourceSearch=false&startPlayed={(startPlayed != null ? startPlayed.Value.ToString(DateTimeMask) : string.Empty)}&endPlayed=&type=questions&limit=100";
+        var url = $"https://gotquestions.online/search?{parameters with { Word = word }}";
+        logger.LogInformation("Searching questions: {Url}", url);
 
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
         request.Headers.Add("Accept", "application/json");
 
-        HttpResponseMessage response = await HttpClient.SendAsync(request);
+        HttpResponseMessage response = await HttpClient.SendAsync(request, cancellationToken);
         response.EnsureSuccessStatusCode();
 
-        string html = await response.Content.ReadAsStringAsync();
+        string html = await response.Content.ReadAsStringAsync(cancellationToken);
         //_logger.LogInformation($"Response is {html}");
 
         var htmlDoc = new HtmlDocument();
         htmlDoc.LoadHtml(html);
         var body = htmlDoc.DocumentNode.SelectSingleNode("//body");
 
-        List<Question> questions = new List<Question>();
+        IReadOnlyList<Question> questions = [];
 
         if (body != null)
         {
@@ -80,68 +75,40 @@ public class QuestionSearcher(ILogger<QuestionSearcher> logger) : IQuestionSearc
         return questions;
     }
 
-    public async Task<List<Question>> GetQuestions(IReadOnlyList<int> ids)
+    public async Task<IReadOnlyList<Question>> GetQuestions(IReadOnlyList<QuestionId> ids, CancellationToken cancellationToken = default)
     {
-        var tasks = ids.Select(id => GetQuestionById(id));
-        var questions = await Task.WhenAll(tasks);
-        return questions.Where(q => q != null).ToList();
+        var questions = await Task.WhenAll(ids.Select(id => GetQuestionById(id, cancellationToken)));
+        return questions.OfType<Question>().ToList();
     }
 
-    public async Task<Question?> GetQuestionById(int id)
+    public async Task<Question?> GetQuestionById(QuestionId questionId, CancellationToken cancellationToken = default)
     {
-        string url = $"https://gotquestions.online/question/{id}";
+        string url = $"https://gotquestions.online/question/{questionId.Id}";
         
         using var request = new HttpRequestMessage(HttpMethod.Post, url);
         request.Headers.Add("Accept", "application/json");
 
-        HttpResponseMessage response = await HttpClient.SendAsync(request);
+        HttpResponseMessage response = await HttpClient.SendAsync(request, cancellationToken);
+        if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            logger.LogWarning("Question {QuestionId} not found on gotquestions", questionId.Id);
+            return null;
+        }
         response.EnsureSuccessStatusCode();
 
-        string html = await response.Content.ReadAsStringAsync();
+        string html = await response.Content.ReadAsStringAsync(cancellationToken);
         //_logger.LogInformation($"Response is {html}");
         
-        var htmlDoc = new HtmlDocument();
-        htmlDoc.LoadHtml(html);
-        var body = htmlDoc.DocumentNode.SelectSingleNode("//body");
-
-        Question? question = null;
-
-        if (body != null)
+        var json = QuestionFetcher.ExtractQuestionJson(html, questionId.Id);
+        if (string.IsNullOrEmpty(json))
         {
-            var scripts = body.SelectNodes("script");
-
-            if (scripts != null && scripts.Count > 0)
-            {
-                var t = scripts.Where(n => n.InnerText.Contains("question") || n.InnerText.Contains("tournaments"))
-                    .ToList();
-
-                var innerText = string.Empty;
-                // combine
-                if (t.Count == 3)
-                {
-                    t.RemoveAt(0);
-                }
-                
-                if (t.Count == 2)
-                {
-                    var firstPart = t[0].InnerText.Replace("self.__next_f.push", "");
-                    firstPart = firstPart.Substring(2, firstPart.Length - 5);
-                    
-                    var secondPart = t[1].InnerText.Replace("self.__next_f.push", "");
-                    secondPart = secondPart.Substring(5, secondPart.Length - 8);
-
-                    innerText = firstPart + secondPart;
-                }
-                
-                var questionsJson = ExtractQuestionSubstring(innerText, Marker.SingleQuestion);
-
-                question = QuestionJsonParser.ParseQuestion(questionsJson);
-            }
+            logger.LogWarning("Question {QuestionId}: no data on the page ({Status}, {Length} chars)",
+                questionId.Id, (int)response.StatusCode, html.Length);
+            return null;
         }
 
-        return question;
+        return QuestionJsonParser.ParseQuestion(json);
     }
-
     private string ExtractQuestionSubstring(string content, Marker marker)
     {
         content = content.Replace("\\\\\\\"", "\\\\\"").Replace("\\\"", "\"");

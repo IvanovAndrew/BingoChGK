@@ -39,26 +39,26 @@ public static class QuestionJsonParser
         PropertyNameCaseInsensitive = true
     }; 
     
-    public static List<Domain.Question> ParseQuestions(string json)
+    public static IReadOnlyList<Question> ParseQuestions(string json)
     {
-        var jsonResponse = JsonSerializer.Deserialize<JsonResponse>(json, Options);
+        var jsonResponse = JsonSerializer.Deserialize<List<JsonQuestion>>(json, Options);
 
-        return jsonResponse.Questions.Select(Map).ToList();
+        return jsonResponse.Select(Map).ToList();
     }
 
     private static Question Map(JsonQuestion question)
     {
         return new Domain.Question()
             {
-                GotQuestionId = question.id,
+                GotQuestionId = new QuestionId(question.id),
                 
-                PackTitle = question.packTitle,
+                PackTitle = question.tour?.pack?.title,
                 Number = question.number,
 
                 AdditionalMaterialText = ReplaceNewLine(question.razdatkaText),
                 AdditionalMaterialPictureUrl = ReplaceUrl(question.razdatkaPic),
 
-                Date = question.endDate.ToDateOnly(),
+                Date = ResolveDate(question),
 
                 Text = ReplaceNewLine(question.text),
                 Answer = ReplaceNewLine(question.answer),
@@ -70,46 +70,70 @@ public static class QuestionJsonParser
                 NotAcceptedAnswer = ReplaceNewLine(question.nezachet),
 
                 Sources = [question.source],
-                Authors = question.authors?.Select(a => a.name).ToArray()?? [],
-                Editor = question.editors?.FirstOrDefault()?.name?? string.Empty,
+                Authors = question.authors?.Select(a => a.person?.name).ToArray()?? [],
+                Editors = question.editors?.Select(a => a.person?.name).ToArray()?? [],
                 
-                Teams = question.teams,
-                CorrectAnswers = question.correct_answers,
+                Teams = question.teams ?? [],
+                CorrectAnswers = question.correct_answers ?? [],
+                Complexity = (question.complexity ?? [])
+                    .Select(c => decimal.TryParse(c, NumberStyles.Any, CultureInfo.InvariantCulture, out var value) ? value : (decimal?)null)
+                    .Where(c => c.HasValue)
+                    .Select(c => c!.Value)
+                    .ToList(),
+                Appeals = (question.appeals ?? [])
+                    .Select(a => new Domain.Appeal(){ToRemoveQuestion = a.Type == "R", Accepted = a.Status == "A", Comment = a.Comment})
+                    .ToList()
             };
+
+        // Новый формат ответа не содержит endDate на верхнем уровне - берём дату окончания пакета.
+        static DateOnly ResolveDate(JsonQuestion q)
+        {
+            if (q.endDate != default)
+            {
+                return q.endDate.ToDateOnly();
+            }
+
+            var packDate = q.tour?.pack?.endDate ?? q.tour?.pack?.startDate;
+            if (!string.IsNullOrEmpty(packDate)
+                && DateTime.TryParse(packDate.Replace("$D", string.Empty), CultureInfo.InvariantCulture,
+                    DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var parsed))
+            {
+                return parsed.ToDateOnly();
+            }
+
+            return default;
+        }
 
         string ReplaceNewLine(string? text)
         {
             if (string.IsNullOrEmpty(text))
+            {
                 return string.Empty;
+            }
 
-            return text.Replace("\\n", Environment.NewLine);
+            return text.Replace(@"\r\n", Environment.NewLine).Replace(@"\n", Environment.NewLine);
         }
 
-        string ReplaceUrl(string text)
+        Uri? ReplaceUrl(string text)
         {
-            return !string.IsNullOrEmpty(text) ? $"https://gotquestions.online{text}" : string.Empty;
+            return !string.IsNullOrEmpty(text) ? new Uri($"https://gotquestions.online{text}") : null;
         }
     }
 
-    public static Domain.Question? ParseQuestion(string json)
+    public static Question? ParseQuestion(string json)
     {
-        var question = JsonSerializer.Deserialize<JsonQuestion>(json, Options);
-
-        return Map(question);
+        try
+        {
+            var question = JsonSerializer.Deserialize<JsonQuestion>(json, Options);
+            return question is null ? null : Map(question);
+        }
+        catch (Exception e)
+        {
+            throw;
+        }
     }
 }
 
-public class JsonResponse
-{
-    public RequestParams Params { get; set; }
-    public List<JsonQuestion> Questions { get; set; }
-        
-}
-
-public class RequestParams
-{
-    
-}
 
 public class JsonQuestion
 {
@@ -129,13 +153,11 @@ public class JsonQuestion
     public string commentPic { get; set; }
     public string source { get; set; }
 
-    public List<Person> authors { get; set; }
-    public List<Person> editors { get; set; }
-    //public Tour tour { get; set; }
-    public int packId { get; set; }
-    public string packTitle { get; set; }
+    public List<PersonInfo> authors { get; set; }
+    public List<PersonInfo> editors { get; set; }
+    public Tour tour { get; set; }
     public List<object> controversials { get; set; }
-    public List<object> appeals { get; set; }
+    public List<Appeal> appeals { get; set; }
     public int totalLikes { get; set; }
     public int totalDislikes { get; set; }
     
@@ -150,9 +172,15 @@ public class JsonQuestion
     public bool marked { get; set; }
     public int gNum { get; set; }
     public List<int> teams { get; set; }
-    public List<double> complexity { get; set; }
+    public List<string> complexity { get; set; }
     public List<int> correct_answers { get; set; }
     public List<Tournament> tournaments { get; set; }
+}
+
+public class PersonInfo
+{
+    public int personId { get; set; }
+    public Person person { get; set; }
 }
 
 public class Person
@@ -180,4 +208,20 @@ public class Tour
     public int id { get; set; }
     public int number { get; set; }
     public string title { get; set; }
+    public Package pack { get; set; }
+}
+
+public class Package
+{
+    public int id { get; set; }
+    public string title { get; set; }
+    public string? startDate { get; set; }
+    public string? endDate { get; set; }
+}
+
+public class Appeal
+{
+    public string Type { get; set; }
+    public string Status { get; set; }
+    public string Comment { get; set; }
 }

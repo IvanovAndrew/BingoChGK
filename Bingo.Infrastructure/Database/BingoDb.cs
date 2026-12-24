@@ -3,7 +3,7 @@ using Postgrest.Models;
 
 namespace Bingo.Infrastructure.Database;
 
-[Table("chgk.bingo")]
+[Table("bingo")]
 public class BingoDb : BaseModel
 {
     [PrimaryKey("id", true)]
@@ -11,9 +11,6 @@ public class BingoDb : BaseModel
     
     [Column("bingo")]
     public string Bingo { get; set; }
-    
-    [Column("description")]
-    public string? Description { get; set; }
     
     [Column("instant_view_url")]
     public string? InstantViewUrl { get; set; }

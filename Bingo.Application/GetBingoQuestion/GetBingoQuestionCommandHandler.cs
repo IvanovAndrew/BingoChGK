@@ -1,4 +1,5 @@
 ﻿using Bingo.Application.FetchNewQuestions;
+using Bingo.Application.Services;
 using Bingo.Domain;
 using MediatR;
 using Microsoft.Extensions.Logging;
@@ -6,8 +7,10 @@ using Microsoft.Extensions.Logging;
 namespace Bingo.Application.GetBingoQuestion;
 
 public class GetBingoQuestionCommandHandler(
-    BingoQuestionService bingoQuestionService,
-    IUserRepository userRepository,
+    IBingoService bingoService,
+    IQuestionTrainingRepository questionTrainingRepository,
+    IDomainRandomizer domainRandomizer,
+    IUnitOfWork unitOfWork,
     IMediator mediator,
     ILogger<GetBingoQuestionCommandHandler> logger)
     : IRequestHandler<GetBingoQuestionCommand>
@@ -15,40 +18,46 @@ public class GetBingoQuestionCommandHandler(
     public async Task Handle(GetBingoQuestionCommand command, CancellationToken cancellationToken)
     {
         logger.LogInformation($"Started {command}");
+        
+        var bingo = await bingoService.GetBingoById(command.BingoId, cancellationToken);
+        
+        logger.LogInformation($"{bingo.Questions.Count} questions loaded");
 
-        var trainingSession = await userRepository.GetUserSession(command.ChatId);
-        var questions = await bingoQuestionService.GetQuestionsForBingoAsync(command.BingoId);
-
-        if (!questions.Any())
+        if (!bingo.Questions.Any())
         {
-            if (command.RetryIfNoQuestions)
-            {
-                await mediator.Send(
-                    new FetchNewQuestionsCommand { BingoId = command.BingoId },
-                    cancellationToken);
+            await HandleEmptyQuestionsAsync(command, cancellationToken);
+            return;
+        }
+        
+        var candidates = new QuestionCandidates(bingo.Questions);
 
-                await mediator.Send(
-                    command with { RetryIfNoQuestions = false },
-                    cancellationToken);
+        var trainingSession = GetOrCreateSession(command.ChatId, candidates, command.Today, command.BingoId);
 
-                return;
-            }
+        logger.LogInformation("Choosing a question...");
+        var question = trainingSession.SelectNextQuestion(domainRandomizer);
+        logger.LogInformation($"A question {question} is chosen");
 
-            await mediator.Publish(
-                new NoBingoQuestionsEvent(){ ChatId = command.ChatId, BingoId = command.BingoId},
-                cancellationToken);
+        questionTrainingRepository.SaveQuestionTrainingSession(trainingSession, command.BingoId);
+        await unitOfWork.CommitAsync(cancellationToken);
+        return;
 
+        QuestionTrainingSession GetOrCreateSession(UserId chatId, QuestionCandidates candidates, DateOnly today, BingoId bingoId)
+        {
+            var session = questionTrainingRepository.GetQuestionTrainingSession(chatId, bingoId);
+            return session?? QuestionTrainingSession.Create(chatId, candidates, today, TrainingContext.Bingo(bingoId));
+        }
+    }
+
+    private async Task HandleEmptyQuestionsAsync(GetBingoQuestionCommand command, CancellationToken ct)
+    {
+        if (command.RetryIfNoQuestions)
+        {
+            logger.LogWarning("No questions for Bingo {BingoId}. Fetching new ones...", command.BingoId);
+            await mediator.Send(new FetchNewQuestionsCommand(){BingoId = command.BingoId}, ct);
+            await mediator.Send(command with { RetryIfNoQuestions = false }, ct);
             return;
         }
 
-        var question = trainingSession.GetBingoQuestion(command.BingoId, questions);
-
-        await mediator.Publish(
-            new BingoQuestionPreparedEvent(
-                command.ChatId,
-                command.BingoId,
-                question,
-                trainingSession.User.CanRemoveQuestion),
-            cancellationToken);
+        await mediator.Publish(new NoBingoQuestionsEvent(){ChatId = command.ChatId, BingoId = command.BingoId}, ct);
     }
 }

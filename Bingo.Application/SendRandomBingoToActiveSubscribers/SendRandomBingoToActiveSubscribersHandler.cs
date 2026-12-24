@@ -11,19 +11,17 @@ public class SendRandomBingoToActiveSubscribersHandler(
     ILogger<SendRandomBingoToActiveSubscribersHandler> logger)
     : IRequestHandler<SendRandomBingoToActiveSubscribersCommand>
 {
-    private readonly ILogger _logger = logger;
-
-    public async Task Handle(SendRandomBingoToActiveSubscribersCommand domainEvent, CancellationToken cancellationToken)
+    public async Task Handle(SendRandomBingoToActiveSubscribersCommand command, CancellationToken cancellationToken)
     {
-        var activeUsers = await userRepository.GetActiveUsers();
+        var activeUsers = await userRepository.GetActiveUsers(cancellationToken);
         
-        _logger.LogInformation($"{nameof(SendRandomBingoToActiveSubscribersHandler)}: ({string.Join(", ", activeUsers.Select(u => u.Id))})");
+        logger.LogInformation($"{nameof(SendRandomBingoToActiveSubscribersHandler)}: ({string.Join(", ", activeUsers.Select(u => u.Id))})");
 
         foreach (var user in activeUsers)
         {
-            await mediator.Send(new RandomBingoInfoCommand() { ChatId = user.Id }, cancellationToken);
+            await mediator.Send(new RandomBingoInfoCommand() { ChatId = user.UserId, Today = command.Today}, cancellationToken);
         }
         
-        _logger.LogInformation($"{nameof(SendRandomBingoToActiveSubscribersHandler)}: ({string.Join(", ", activeUsers.Select(u => u.Id))})");
+        logger.LogInformation($"{nameof(SendRandomBingoToActiveSubscribersHandler)}: ({string.Join(", ", activeUsers.Select(u => u.Id))})");
     }
 }

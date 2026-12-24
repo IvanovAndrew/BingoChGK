@@ -6,7 +6,7 @@ namespace Bingo.Application.Services;
 public interface IBingoLookupService
 {
     Task<BingoLookupResult> LookupAsync(
-        int? bingoId, 
+        BingoId? bingoId, 
         string? text,
         CancellationToken cancellationToken);
 }
@@ -22,7 +22,7 @@ public class BingoLookupService(
     : IBingoLookupService
 {
     public async Task<BingoLookupResult> LookupAsync(
-        int? bingoId,
+        BingoId? bingoId,
         string? text,
         CancellationToken cancellationToken)
     {
@@ -32,11 +32,11 @@ public class BingoLookupService(
 
         if (bingoId is not null)
         {
-            bingo = await bingoRepository.GetBingoByID(bingoId.Value);
+            bingo = await bingoRepository.GetBingoByID(bingoId, cancellationToken);
         }
         else if (!string.IsNullOrWhiteSpace(text))
         {
-            bingo = await bingoRepository.GetBingoByText(text);
+            bingo = await bingoRepository.GetBingoByText(text, cancellationToken);
         }
 
         return new BingoLookupResult(bingo);

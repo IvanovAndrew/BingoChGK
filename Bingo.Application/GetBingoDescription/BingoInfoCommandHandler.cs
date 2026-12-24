@@ -2,53 +2,52 @@
 using Bingo.Domain;
 using MediatR;
 using Microsoft.Extensions.Logging;
-using static System.Environment;
 
 namespace Bingo.Application.GetBingoDescription;
 
 public class GetBingoDescriptionCommandHandler(
     IBingoLookupService bingoLookupService,
     IUserRepository userRepository,
-    IMediator mediator,
+    IChatUI chatUi,
     ILogger<GetBingoDescriptionCommandHandler> logger)
     : IRequestHandler<GetBingoDescriptionCommand>
 {
     public async Task Handle(GetBingoDescriptionCommand command, CancellationToken cancellationToken)
     {
-        logger.LogInformation("Started. Command: {@Command}", command);
-        
+        logger.LogInformation($"Started {nameof(GetBingoDescriptionCommandHandler)} {command}");
         var lookupResult = await bingoLookupService.LookupAsync(command.BingoId, command.Text, cancellationToken);
         
-        if (lookupResult.Bingo is {} bingo)
+        logger.LogInformation($"{nameof(GetBingoDescriptionCommandHandler)} Lookup result {lookupResult}");
+
+        if (lookupResult.NotFound)
         {
-            await userRepository.SaveSession(command.ChatId, bingo.Id, DateTime.UtcNow, cancellationToken);
+            var user = await userRepository.GetUserById(command.ChatId, cancellationToken);
+            var canAddBingo = user?.CanAddBingo ?? false;
+            
+            logger.LogInformation($"{nameof(GetBingoDescriptionCommandHandler)} User {user} can add bingo {canAddBingo}");
 
-            var description = BuildDescription(bingo);
+            var text = command.Text ?? string.Empty;
+            var screen = text.Length > 100
+                ? Screen.Retry("Bingo is too long. Enter your bingo again")
+                : canAddBingo ? Screen.AddBingo(text) : Screen.BingoNotFound(text);
+            
+            logger.LogInformation($"{nameof(GetBingoDescriptionCommandHandler)} Screen is {screen.Text}");
 
-            if (!string.IsNullOrWhiteSpace(description))
-            {
-                await mediator.Publish(new DescriptionFoundEvent(command.ChatId, bingo.Id, description), cancellationToken);
-            }
-            else
-            {
-                await mediator.Publish(new DescriptionNotFoundEvent()
-                    { ChatId = command.ChatId, BingoId = bingo.Id, BingoText = bingo.Text }, cancellationToken);
-            }
+            await chatUi.Send(command.ChatId, screen, cancellationToken: cancellationToken);
+            return;
+        }
+
+        if (lookupResult.Bingo!.InstantViewUrl is { } url)
+        {
+            await chatUi.Send(command.ChatId, Screen.DescriptionFound(url, lookupResult.Bingo.BingoId), cancellationToken: cancellationToken);
         }
         else
         {
-            logger.LogInformation("Bingo is null");
-            await mediator.Publish(new BingoNotFoundEvent() { ChatId = command.ChatId, BingoText = command.Text, ReplyTo = command.MessageId }, cancellationToken);
+            await chatUi.Send(command.ChatId,
+                Screen.NoDescription($"There is no description for {lookupResult.Bingo.Word}", lookupResult.Bingo.BingoId),
+                cancellationToken: cancellationToken);
         }
         
-        logger.LogInformation("Finished");
-    }
-
-    private static string BuildDescription(Domain.Bingo bingo)
-    {
-        var parts = new List<string> { bingo.Text, bingo.Description, bingo.InstantViewUrl }
-            .Where(s => !string.IsNullOrWhiteSpace(s));
-
-        return string.Join(NewLine, parts);
+        logger.LogInformation($"Finished {nameof(GetBingoDescriptionCommandHandler)} {command}");
     }
 }

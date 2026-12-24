@@ -1,8 +1,10 @@
-﻿using MediatR;
+﻿using Bingo.Domain;
+using MediatR;
 
 namespace Bingo.Application.RandomBingoDescription;
 
-public class RandomBingoInfoCommand : IRequest
+public record RandomBingoInfoCommand : IRequest
 {
-    public long ChatId { get; init; }
+    public UserId ChatId { get; init; }
+    public DateOnly Today { get; init; }
 }

@@ -7,41 +7,54 @@ public class DomainTest
     [Fact]
     public void BingoQuestionsDoNotRepeatThemselves()
     {
-        var user = new User(1, true, false);
-
-        var userSession = new UserTrainingSession(user, new Dictionary<int, DateTime>());
-
-        var questions = new List<Question>()
-        {
-            new Question(){GotQuestionId = 1, Text = "Q1", Answer = "A1"},
-            new Question(){GotQuestionId = 2, Text = "Q2", Answer = "A2"},
-            new Question(){GotQuestionId = 3, Text = "Q3", Answer = "A3"},
-        };
+        // Arrange
+        var questions = new QuestionCandidates(new List<QuestionId>()
+        { new QuestionId(1), new QuestionId(2), new QuestionId(3), });
         
-        var q1 = userSession.GetBingoQuestion(10, questions);
-        var q2 = userSession.GetBingoQuestion(10, questions);
-        var q3 = userSession.GetBingoQuestion(10, questions);
+        var today = new DateOnly(2020, 1, 1);
         
-        Assert.Equivalent(questions, new List<Question>(){q1, q2, q3});
+        var userSession = QuestionTrainingSession.Create(new UserId(1), questions, today, TrainingContext.Bingo(new BingoId(10)));
+        
+        var domainRandomizer = new DomainRandomizer();
+
+        // Act
+        var q1 = userSession.SelectNextQuestion(domainRandomizer);
+        var q2 = userSession.SelectNextQuestion(domainRandomizer);
+        var q3 = userSession.SelectNextQuestion(domainRandomizer);
+        
+        // Assert
+        Assert.Equivalent(new []{1, 2, 3}, new []{q1, q2, q3});
     }
     
     [Fact]
     public void WhenAllBingoQuestionsAreShown_RepeatThem()
     {
-        var user = new User(1, true, false);
-
-        var userSession = new UserTrainingSession(user, new Dictionary<int, DateTime>());
-
-        var questions = new List<Question>()
-        {
-            new Question(){GotQuestionId = 1, Text = "Q1", Answer = "A1"},
-            new Question(){GotQuestionId = 2, Text = "Q2", Answer = "A2"},
-        };
+        // Arrange
+        var questions = new QuestionCandidates(new List<QuestionId>() { new QuestionId(1), new QuestionId(2), });
         
-        var q1 = userSession.GetBingoQuestion(10, questions);
-        var q2 = userSession.GetBingoQuestion(10, questions);
-        var q3 = userSession.GetBingoQuestion(10, questions);
+        var today = new DateOnly(2020, 1, 1);
         
-        Assert.NotNull(q3);
+        var questionTrainingSession = QuestionTrainingSession.Create(new UserId(1), questions, today, TrainingContext.Bingo(new BingoId(10)));
+        
+        var domainRandomizer = new DomainRandomizer();
+
+        // Act
+        var q1 = questionTrainingSession.SelectNextQuestion(domainRandomizer);
+        var q2 = questionTrainingSession.SelectNextQuestion(domainRandomizer);
+        var q3 = questionTrainingSession.SelectNextQuestion(domainRandomizer);
+
+        // Assert
+        Assert.NotNull(q1);
+        Assert.NotNull(q2);
+        Assert.Null(q3);
+    }
+
+    [Fact]
+    public void BingoWordWithQuotesAndWithoutThemAreTheSame()
+    {
+        var withoutQuotes = BingoWord.Create("Ипр");
+        var withQuotes = BingoWord.Create("\"Ипр\"");
+        
+        Assert.Equal(withoutQuotes, withQuotes);
     }
 }

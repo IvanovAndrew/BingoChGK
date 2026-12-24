@@ -1,6 +1,4 @@
-﻿using BingoChGK;
-
-namespace Bingo.Domain;
+﻿namespace Bingo.Domain;
 
 /// <summary>
 /// История предыдущих сообщений
@@ -12,7 +10,7 @@ public class UserTrainingSession : AggregateRoot
     const int DAY_INTERVAL = 3;
     
     private Dictionary<int, DateTime> _lastLearntBingo = new();
-    private Dictionary<int, DateTime> _lastAskedQuestions = new();
+    private Dictionary<QuestionId, DateTime> _lastAskedQuestions = new();
 
     public User User { get; init; }
 
@@ -73,7 +71,12 @@ public class UserTrainingSession : AggregateRoot
         var questionToAsk = Randomizer.GetRandomElement(newQuestions);
         _lastAskedQuestions[questionToAsk.GotQuestionId] = DateTime.Now;
 
-        AddEvent(new QuestionAskedDomainEvent());
+        AddEvent(new QuestionChosenDomainEvent
+        {
+            UserId = User.UserId,
+            QuestionId = questionToAsk.GotQuestionId,
+            Context = new TrainingContext(new BingoId(bingoId))
+        });
 
         return questionToAsk;
     }

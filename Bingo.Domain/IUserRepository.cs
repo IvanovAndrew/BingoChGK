@@ -2,10 +2,8 @@
 
 public interface IUserRepository
 {
-    Task<List<User>> GetActiveUsers();
-    Task CreateUser(User user);
-    Task<User?> GetUserById(long chatId);
-    Task<UserTrainingSession> GetUserSession(long chatId);
-    Task SaveSession(long chatId, int bingoId, DateTime date, CancellationToken cancellationToken);
-    Task Update(User user);
+    Task<List<User>> GetActiveUsers(CancellationToken cancellationToken = default);
+    Task CreateUser(User user, CancellationToken cancellationToken = default);
+    Task<User?> GetUserById(UserId chatId, CancellationToken cancellationToken = default);
+    Task Update(User user, CancellationToken cancellationToken = default);
 }

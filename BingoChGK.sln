@@ -1,8 +1,8 @@
-﻿
+
 Microsoft Visual Studio Solution File, Format Version 12.00
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Azure", "Azure\Azure.csproj", "{19BF5838-6326-4462-9625-3DA74A5E0CE7}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Azure", "Azure\Azure.csproj", "{19BF5838-6326-4462-9625-3DA74A5E0CE7}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BingoChgk.Tests", "BingoChgk.Tests\BingoChgk.Tests.csproj", "{DB7B3320-8DCC-4C62-8EA7-9A23A3B8B53B}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BingoChgk.Infrastructure.Tests", "BingoChgk.Infrastructure.Tests\BingoChgk.Infrastructure.Tests.csproj", "{DB7B3320-8DCC-4C62-8EA7-9A23A3B8B53B}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Bingo.Domain", "Bingo.Domain\Bingo.Domain.csproj", "{41764587-25EB-4D3E-AA83-1C5C01AA865F}"
 EndProject

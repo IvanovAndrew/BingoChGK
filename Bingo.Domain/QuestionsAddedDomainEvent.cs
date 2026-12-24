@@ -1,22 +1,17 @@
 ﻿namespace Bingo.Domain;
 
-public record QuestionsAddedDomainEvent : IDomainEvent
-{
-    
-}
-
 public record QuestionRemovedDomainEvent : IDomainEvent
 {
-    public int BingoId { get; init; }
-    public int QuestionId { get; init; }
-    public long DeletedBy { get; init; }
+    public BingoId BingoId { get; init; }
+    public QuestionId QuestionId { get; init; }
+    public UserId DeletedBy { get; init; }
 }
 
 public record DescriptionUpdatedDomainEvent : IDomainEvent
 {
-    public int BingoId { get; init; }
-    public string Bingo { get; init; }
-    public long UpdatedBy { get; init; }
+    public BingoId BingoId { get; init; }
+    public BingoWord Bingo { get; init; }
+    public UserId UpdatedBy { get; init; }
 }
 
 public record BingoDescriptionShownDomainEvent : IDomainEvent
@@ -24,7 +19,15 @@ public record BingoDescriptionShownDomainEvent : IDomainEvent
     
 }
 
-public record QuestionAskedDomainEvent : IDomainEvent
+public record QuestionChosenDomainEvent : IDomainEvent
 {
-    
+    public UserId UserId { get; init; }
+    public QuestionId QuestionId { get; init; }
+    public TrainingContext Context { get; init; }
+}
+
+public record AllQuestionsHaveBeenAskedDomainEvent : IDomainEvent
+{
+    public UserId UserId { get; init; }
+    public TrainingContext Context { get; init; }
 }

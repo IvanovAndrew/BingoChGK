@@ -3,7 +3,7 @@ using Postgrest.Models;
 
 namespace Bingo.Infrastructure.Database;
 
-[Table("chgk.bingo_question")]
+[Table("bingo_question")]
 public class BingoQuestionLinkDb : BaseModel
 {
     [PrimaryKey("bingo_id", true)]

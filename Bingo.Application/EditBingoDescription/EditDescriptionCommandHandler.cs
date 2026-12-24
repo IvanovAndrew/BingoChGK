@@ -1,11 +1,11 @@
-﻿using Bingo.Domain;
+﻿using Bingo.Application.Services;
 using MediatR;
 using Microsoft.Extensions.Logging;
 
 namespace Bingo.Application.EditBingoDescription;
 
 public class EditBingoDescriptionCommandHandler(
-    IBingoRepository bingoRepository,
+    IBingoService bingoService,
     IUnitOfWork unitOfWork,
     ILogger<EditBingoDescriptionCommand> logger)
     : IRequestHandler<EditBingoDescriptionCommand>
@@ -15,10 +15,10 @@ public class EditBingoDescriptionCommandHandler(
         logger.LogInformation(nameof(EditBingoDescriptionCommand));
         logger.LogInformation($"Chat id {request.ChatId}");
         
-        var bingo = await bingoRepository.GetBingoByID(request.BingoId);
-        bingo.UpdateDescription(request.Description, request.ChatId);
+        var bingo = await bingoService.GetBingoById(request.BingoId, cancellationToken);
+        bingo.Url(request.Description, request.ChatId);
         
-        await bingoRepository.UpdateBingo(bingo);
+        await bingoService.UpdateBingo(bingo, cancellationToken);
         await unitOfWork.CommitAsync(cancellationToken);
     }
 }

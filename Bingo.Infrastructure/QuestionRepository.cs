@@ -7,30 +7,31 @@ namespace Bingo.Infrastructure;
 
 public class QuestionRepository(Client db, ILogger<QuestionRepository> logger) : IQuestionRepository
 {
-    public async Task<List<int>> GetQuestions(int bingoId)
+    public async Task<List<QuestionId>> GetQuestions(BingoId bingoId, CancellationToken cancellationToken)
     {
-        var questionFromDb =  await db.From<BingoQuestionLinkDb>()
-            .Where(q => q.BingoId == bingoId)
-            .Get();
-            
-        return questionFromDb.Models
-            .Select(_ => _.GotQuestionId)
+        var id = bingoId.Id;
+        var response = await db.From<BingoQuestionLinkDb>().Where(q => q.BingoId == id).Get(cancellationToken);
+        return response.Models.Select(m => new QuestionId(m.GotQuestionId)).ToList();
+    }
+
+    public async ValueTask InsertQuestionsToBingo(IReadOnlyList<QuestionId> questionsToAdd, BingoId bingoId, CancellationToken cancellationToken)
+    {
+        var links = questionsToAdd.Distinct()
+            .Select(q => new BingoQuestionLinkDb { BingoId = bingoId.Id, GotQuestionId = q.Id })
             .ToList();
+
+        if (links.Count == 0) return;
+
+        // Upsert: an already linked question must not fail the whole batch
+        await db.From<BingoQuestionLinkDb>().Upsert(links, cancellationToken: cancellationToken);
     }
 
-    public async ValueTask InsertQuestionsToBingo(List<Question> questionsToAdd, int bingoId)
+    public async ValueTask<bool> DeleteQuestionFromBingo(QuestionId questionId, BingoId bingoId)
     {
-        await db.From<BingoQuestionLinkDb>().Insert(questionsToAdd.Select(x => new BingoQuestionLinkDb(){BingoId = bingoId, GotQuestionId = x.GotQuestionId}).ToList());
-    }
+        int question = questionId.Id, bingo = bingoId.Id;
+        if (question <= 0) return false;
 
-    public async ValueTask<bool> DeleteQuestionFromBingo(int questionId, int bingoId)
-    {
-        if (questionId > 0)
-        {
-            await db.From<BingoQuestionLinkDb>().Where(q => q.BingoId == bingoId && q.GotQuestionId == questionId).Delete();
-            return true;
-        }
-
-        return false;
+        await db.From<BingoQuestionLinkDb>().Where(q => q.BingoId == bingo && q.GotQuestionId == question).Delete();
+        return true;
     }
 }

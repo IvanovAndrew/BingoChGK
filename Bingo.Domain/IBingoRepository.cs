@@ -2,10 +2,10 @@
 
 public interface IBingoRepository
 {
-    Task<List<Bingo>> GetAllBingos();
-    ValueTask<Bingo?> GetBingoByID(int bingoId);
-    Task<Bingo?> GetBingoByText(string bingo);
-    Task<List<string>> GetBingoSynonyms(int bingoId);
-    Task SaveBingo(Bingo bingo);
-    ValueTask UpdateBingo(Bingo bingo);
+    Task<List<Bingo>> GetAllBingos(CancellationToken cancellationToken = default);
+    Task<Bingo?> GetBingoByID(BingoId bingoId, CancellationToken cancellationToken = default);
+    Task<Bingo?> GetBingoByText(string bingo, CancellationToken cancellationToken = default);
+    Task<List<BingoWord>> GetBingoSynonyms(BingoId bingoId, CancellationToken cancellationToken = default);
+    Task SaveBingo(Bingo bingo, CancellationToken cancellationToken = default);
+    Task UpdateBingo(Bingo bingo, CancellationToken cancellationToken = default);
 }

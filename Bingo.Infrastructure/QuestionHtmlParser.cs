@@ -6,8 +6,9 @@ namespace Bingo.Infrastructure;
 
 public class QuestionHtmlParser
 {
-    private readonly CultureInfo _cultureInfo = new CultureInfo("ru-RU");
+    private CultureInfo _cultureInfo = new CultureInfo("ru-RU");
     private const string DateMask = "MMMM yyyy";
+    private const string ShortDateMask = "MMM yyyy";
     
     private static readonly Dictionary<string, Action<Question, string>> _handlers = new()
     {
@@ -25,7 +26,7 @@ public class QuestionHtmlParser
     {
         var question = new Question { Number = -1 };
 
-        foreach (var child in node.ChildNodes)
+        foreach (var child in node.ChildNodes.SelectMany(x => x.ChildNodes))
         {
             if (question.Number == -1)
             {
@@ -33,7 +34,7 @@ public class QuestionHtmlParser
             }
             else
             {
-                if (question.AdditionalMaterialText == null && question.AdditionalMaterialPictureUrl == null &&
+                if (string.IsNullOrEmpty(question.AdditionalMaterialText) && question.AdditionalMaterialPictureUrl == null &&
                     child.InnerText.Contains(Labels.AdditionalMaterial))
                 {
                     FillAdditionalMaterial(child, question);
@@ -77,7 +78,7 @@ public class QuestionHtmlParser
         var img = node.SelectSingleNode(".//div[contains(@class, 'relative') and contains(@class, 'border')]//img");
         if (img != null)
         {
-            jsonQuestion.AdditionalMaterialPictureUrl = img.GetAttributeValue("src", string.Empty);
+            jsonQuestion.AdditionalMaterialPictureUrl = new Uri(img.GetAttributeValue("src", string.Empty));
             jsonQuestion.AdditionalMaterialText = string.Empty;
         }
         else
@@ -102,15 +103,47 @@ public class QuestionHtmlParser
         var grandChildren = node.ChildNodes[1].FirstChild.FirstChild.ChildNodes;
 
         jsonQuestion.PackTitle = Escape(grandChildren[0].ChildNodes[0].InnerText);
-        if (DateOnly.TryParseExact(grandChildren[0].ChildNodes[1].InnerText.Trim().Trim('·').Trim(), DateMask,
-                _cultureInfo, DateTimeStyles.None, out var date))
+        var dateString = grandChildren[0].ChildNodes[1].InnerText.Trim().Trim('·');
+        if (TryParseDate(dateString, out var date))
         {
             jsonQuestion.Date = date;
         }
+        
+        // var pubDateString = grandChildren[0].ChildNodes[1].InnerText.Trim().Trim('·');
+        // if (TryParseDate(pubDateString, out var pubDate))
+        // {
+        //     jsonQuestion.PublicationDate = pubDate;
+        // }
     }
 
     private string Escape(string s)
     {
         return HtmlEntity.DeEntitize(s).Replace("\r", string.Empty);
+    }
+
+    private bool TryParseDate(string s, out DateOnly date)
+    {
+        string cleanDateStr = s.Trim();
+
+        var result = DateOnly.TryParseExact(
+            cleanDateStr, 
+            DateMask, 
+            _cultureInfo, 
+            DateTimeStyles.None,
+            out date
+        );
+
+        if (!result)
+        {
+            result = DateOnly.TryParseExact(
+                cleanDateStr, 
+                ShortDateMask, 
+                _cultureInfo, 
+                DateTimeStyles.None,
+                out date
+            );
+        }
+        
+        return result;
     }
 }

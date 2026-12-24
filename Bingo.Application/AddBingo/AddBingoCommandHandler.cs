@@ -1,52 +1,42 @@
-﻿using Bingo.Domain;
+﻿using Bingo.Application.Services;
+using Bingo.Domain;
 using MediatR;
 using Microsoft.Extensions.Logging;
 
 namespace Bingo.Application.AddBingo;
 
 public class AddBingoCommandHandler(
-    IBingoRepository bingoRepository,
-    IQuestionRepository questionRepository,
-    IQuestionSearcher questionSearcher,
-    IMediator mediator,
+    IBingoService bingoService,
+    IQuestionService questionService,
+    IBingoIdGenerator idGenerator,
+    IUnitOfWork unitOfWork,
+    IChatUI chatUi,
     ILogger<AddBingoCommandHandler> logger)
     : IRequestHandler<AddBingoCommand>
 {
-    private readonly ILogger _logger = logger;
-
     public async Task Handle(AddBingoCommand command, CancellationToken cancellationToken)
     {
-        _logger.LogInformation(nameof(AddBingoCommandHandler));
+        logger.LogInformation($"{nameof(AddBingoCommandHandler)} started");
 
-        var bingoWord = command.Text.Trim();
-        var nextId = (await bingoRepository.GetAllBingos()).Max(c => c.Id) + 1;
-        var newBingo = new BingoBuilder(nextId, bingoWord, null).Build();
-        await bingoRepository.SaveBingo(newBingo);
+        var nextId = await idGenerator.Next(cancellationToken);
+        var bingoWord = BingoWord.Create(command.Text);
+        var newBingo = Domain.Bingo.Create(nextId, bingoWord, command.ChatId);
 
-        await mediator.Publish(new NewBingoSavedEvent() { ChatId = command.ChatId, MessageId = command.MessageToEdit }, cancellationToken);
-        _logger.LogInformation($"Bingo {bingoWord} has been added");
+        logger.LogInformation($"Bingo {newBingo.Word} has been created. Id is {newBingo.Id}");
         
-        await mediator.Publish(new DownloadingNewBingoQuestionsStartedEvent() { ChatId = command.ChatId, MessageId = command.MessageToEdit }, cancellationToken);
+        await bingoService.SaveBingo(newBingo, cancellationToken);
+        await unitOfWork.CommitAsync(cancellationToken);
         
-        var questionsToAdd = await questionSearcher.GetQuestions(bingoWord);
+        await chatUi.Send(command.ChatId, Screen.LoadingQuestions(), cancellationToken: cancellationToken);
+
+        var questionsToAdd = await questionService.SearchQuestions(bingoWord, cancellationToken: cancellationToken);
         if (questionsToAdd.Count != 0)
         {
-            await questionRepository.InsertQuestionsToBingo(questionsToAdd, newBingo.Id);
-            _logger.LogInformation(
-                $"{questionsToAdd.Count} question{(questionsToAdd.Count > 1 ? "s" : "")} for bingo {bingoWord} {(questionsToAdd.Count > 1 ? "have" : "has")} been added");
+            newBingo.AttachQuestions(questionsToAdd.Select(q => q.GotQuestionId).ToList());
+            await unitOfWork.CommitAsync(cancellationToken);
         }
-        else
-        {
-            _logger.LogInformation($"There is no questions for bingo {bingoWord}");
-        }
-        
-        await mediator.Publish(new NewBingoQuestionsDownloadedEvent()
-        {
-            ChatId = command.ChatId, 
-            MessageId = command.MessageToEdit, 
-            QuestionsCount = questionsToAdd.Count,
-            BingoWord = newBingo.Text,
-            BingoId = newBingo.Id
-        }, cancellationToken);
+
+        var text = $"{questionsToAdd.Count} question(s) for {bingoWord} have been added";
+        await chatUi.Send(command.ChatId, Screen.QuestionsDownloaded(text, newBingo.BingoId), cancellationToken);
     }
 }

@@ -3,15 +3,15 @@ using Postgrest.Models;
 
 namespace Bingo.Infrastructure.Database;
 
-[Table("chgk.history")]
+[Table("history")]
 public class SessionHistoryDb : BaseModel
 {
     [PrimaryKey("subscriber_id", true)]
-    public long SubscriberId { get; set; }
+    public long SubscriberId { get; init; }
     
     [PrimaryKey("bingo_id", true)]
-    public int BingoId { get; set; }
+    public int BingoId { get; init; }
     
     [Column("last_shown_date")]
-    public DateTime LastShownDate { get; set; }
+    public DateTime LastShownDate { get; init; }
 }

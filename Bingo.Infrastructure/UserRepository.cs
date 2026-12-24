@@ -6,51 +6,31 @@ namespace Bingo.Infrastructure;
 
 public class UserRepository(Supabase.Client db, IUnitOfWork unitOfWork) : IUserRepository
 {
-    public async Task<List<User>> GetActiveUsers()
+    public async Task<List<User>> GetActiveUsers(CancellationToken cancellationToken = default)
     {
         var modeledResponse =  await db.From<SubscriberDb>()
             .Where(q => q.IsActive == true)
-            .Get();
+            .Get(cancellationToken);
 
         return modeledResponse.Models.Select(UserMapper.ToDomain).ToList();
     }
 
-    public async Task CreateUser(User user)
+    public async Task CreateUser(User user, CancellationToken cancellationToken = default)
     {
-        await db.From<SubscriberDb>().Insert(UserMapper.FromDomain(user));
+        await db.From<SubscriberDb>().Insert(UserMapper.FromDomain(user), cancellationToken: cancellationToken);
         unitOfWork.Register(user);
     }
 
-    public async Task<User?> GetUserById(long chatId)
+    public async Task<User?> GetUserById(UserId chatId, CancellationToken ct = default)
     {
-        var subscriber = await db.From<SubscriberDb>().Where(s => s.Id == chatId).Get();
+        var subscriber = await db.From<SubscriberDb>().Where(s => s.Id == chatId.Value).Get(ct);
 
         return subscriber.Model != null? (User?) UserMapper.ToDomain(subscriber.Model) : null;
     }
 
-    public async Task<UserTrainingSession> GetUserSession(long chatId)
+    public async Task Update(User user, CancellationToken cancellationToken = default)
     {
-        var user = await GetUserById(chatId);
-
-        var dbResponse = await db.From<SessionHistoryDb>().Where(s => s.SubscriberId == chatId).Get();
-
-        return new UserTrainingSession(user, dbResponse.Models.ToDictionary(i => i.BingoId, d => d.LastShownDate));
-    }
-
-    public async Task SaveSession(long chatId, int bingoId, DateTime date, CancellationToken cancellationToken)
-    {
-        if (chatId != 206137342)
-        {
-            await db.From<SubscriberDb>().Upsert(new SubscriberDb() { Id = chatId, IsActive = true, IsAdmin = false }, cancellationToken: cancellationToken);
-        }
-        
-        await db.From<SessionHistoryDb>().Upsert(new SessionHistoryDb()
-            { SubscriberId = chatId, BingoId = bingoId, LastShownDate = date }, cancellationToken: cancellationToken);
-    }
-
-    public async Task Update(User user)
-    {
-        await db.From<SubscriberDb>().Update(UserMapper.FromDomain(user));
+        await db.From<SubscriberDb>().Update(UserMapper.FromDomain(user), cancellationToken: cancellationToken);
         unitOfWork.Register(user);
     }
 }

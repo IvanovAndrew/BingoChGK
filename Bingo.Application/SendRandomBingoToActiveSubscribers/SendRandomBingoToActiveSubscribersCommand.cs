@@ -1,9 +1,8 @@
-﻿using Bingo.Domain;
-using MediatR;
+﻿using MediatR;
 
 namespace Bingo.Application.SendRandomBingoToActiveSubscribers;
 
-public class SendRandomBingoToActiveSubscribersCommand : IRequest, IDomainEvent
+public record SendRandomBingoToActiveSubscribersCommand : IRequest
 {
-    
+    public DateOnly Today { get; init; }
 }

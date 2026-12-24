@@ -1,6 +1,14 @@
-﻿namespace BingoChGK;
+﻿namespace Bingo.Domain;
 
-public static class Randomizer
+public class DomainRandomizer : IDomainRandomizer
+{
+    public T Next<T>(IReadOnlyList<T> items)
+    {
+        return Randomizer.GetRandomElement(items);
+    }
+}
+
+internal static class Randomizer
 {
     private static readonly Random Random = new();
     

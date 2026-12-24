@@ -2,66 +2,62 @@
 using Bingo.Domain;
 using Bingo.Infrastructure.Database;
 using Microsoft.Extensions.Logging;
+using Supabase;
 
 namespace Bingo.Infrastructure;
 
-public class BingoRepository(Supabase.Client db, IUnitOfWork unitOfWork, ILogger<BingoRepository> logger) : IBingoRepository
+public class BingoRepository(Client db, IUnitOfWork unitOfWork, ILogger<BingoRepository> logger) : IBingoRepository
 {
-    public async Task<List<Domain.Bingo>> GetAllBingos()
+    // Questions are intentionally not loaded here: the list is used only to pick or find a bingo
+    public async Task<List<Domain.Bingo>> GetAllBingos(CancellationToken cancellationToken = default)
     {
-        var dbResponse = await db.From<BingoDb>().Get();
-
-        return dbResponse.Models.Select(BingoMapper.ToDomain).ToList();
+        var response = await db.From<BingoDb>().Get(cancellationToken);
+        return response.Models.Select(b => BingoMapper.ToDomain(b, [])).ToList();
     }
 
-    public async ValueTask<Domain.Bingo?> GetBingoByID(int bingoId)
+    public async Task<Domain.Bingo?> GetBingoByID(BingoId bingoId, CancellationToken cancellationToken = default)
     {
-        logger.LogInformation($"Repository: getting bingo by Id {bingoId}");
-        var dbResult = await db.From<BingoDb>().Where(b => b.Id == bingoId).Get();
-
-        if (dbResult.Model == null) return null;
-        
-        var bingo = BingoMapper.ToDomain(dbResult.Model);
-
-        return bingo;
+        logger.LogInformation("Repository: getting bingo by id {BingoId}", bingoId.Id);
+        var id = bingoId.Id;
+        var response = await db.From<BingoDb>().Where(b => b.Id == id).Get(cancellationToken);
+        return response.Model is null ? null : await Load(response.Model, cancellationToken);
     }
 
-    public async Task<Domain.Bingo?> GetBingoByText(string bingoText)
+    public async Task<Domain.Bingo?> GetBingoByText(string bingo, CancellationToken cancellationToken = default)
     {
-        var dbResult = await db.From<BingoDb>().Where(b => b.Bingo == bingoText).Get();
+        var response = await db.From<BingoDb>().Where(b => b.Bingo == bingo).Get(cancellationToken);
+        if (response.Model is not null)
+            return await Load(response.Model, cancellationToken);
 
-        if (dbResult.Model == null)
-        {
-            var dbId = await db.From<BingoSynonymDb>().Where(s => s.Synonym == bingoText).Get();
-
-            if (dbId.Model != null)
-            {
-                return await GetBingoByID(dbId.Model.BingoId);
-            }
-
-            return null;
-        }
-        
-        var bingo = BingoMapper.ToDomain(dbResult.Model);
-        return bingo;
+        var synonym = await db.From<BingoSynonymDb>().Where(s => s.Synonym == bingo).Get(cancellationToken);
+        return synonym.Model is null
+            ? null
+            : await GetBingoByID(new BingoId(synonym.Model.BingoId), cancellationToken);
     }
 
-    public async Task<List<string>> GetBingoSynonyms(int bingoId)
+    public async Task<List<BingoWord>> GetBingoSynonyms(BingoId bingoId, CancellationToken cancellationToken = default)
     {
-        var dbResponse = await db.From<BingoSynonymDb>().Where(s => s.BingoId == bingoId).Get();
-        
-        return dbResponse.Models.Select(m => m.Synonym).ToList();
+        var id = bingoId.Id;
+        var response = await db.From<BingoSynonymDb>().Where(s => s.BingoId == id).Get(cancellationToken);
+        return response.Models.Select(m => BingoWord.Create(m.Synonym)).ToList();
     }
 
-    public async Task SaveBingo(Domain.Bingo bingo)
+    public async Task SaveBingo(Domain.Bingo bingo, CancellationToken cancellationToken = default)
     {
-        await db.From<BingoDb>().Insert(BingoMapper.ToDbModel(bingo));
+        await db.From<BingoDb>().Insert(BingoMapper.ToDbModel(bingo), cancellationToken: cancellationToken);
         unitOfWork.Register(bingo);
     }
 
-    public async ValueTask UpdateBingo(Domain.Bingo bingo)
+    public async Task UpdateBingo(Domain.Bingo bingo, CancellationToken cancellationToken = default)
     {
-        await db.From<BingoDb>().Update(BingoMapper.ToDbModel(bingo));
+        await db.From<BingoDb>().Update(BingoMapper.ToDbModel(bingo), cancellationToken: cancellationToken);
         unitOfWork.Register(bingo);
+    }
+
+    private async Task<Domain.Bingo> Load(BingoDb model, CancellationToken cancellationToken = default)
+    {
+        var id = model.Id;
+        var links = await db.From<BingoQuestionLinkDb>().Where(q => q.BingoId == id).Get(cancellationToken);
+        return BingoMapper.ToDomain(model, links.Models.Select(l => new QuestionId(l.GotQuestionId)).ToList());
     }
 }

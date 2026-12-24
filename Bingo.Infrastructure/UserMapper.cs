@@ -7,14 +7,14 @@ public static class UserMapper
 {
     public static User ToDomain(SubscriberDb subscriberDb)
     {
-        return new User(subscriberDb.Id, subscriberDb.IsActive, subscriberDb.IsAdmin);
+        return User.Create(new UserId(subscriberDb.Id), subscriberDb.IsActive, subscriberDb.IsAdmin);
     }
     
     public static SubscriberDb FromDomain(User user)
     {
         return new SubscriberDb()
         {
-            Id = user.Id,
+            Id = user.UserId.Value,
             IsActive = user.IsActive,
             IsAdmin = user.CanAddBingo || user.CanRemoveQuestion
         };

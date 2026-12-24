@@ -3,7 +3,7 @@ using Postgrest.Models;
 
 namespace Bingo.Infrastructure.Database;
 
-[Table("chgk.bingo_synonyms")]
+[Table("bingo_synonyms")]
 public class BingoSynonymDb : BaseModel
 {
     [PrimaryKey("bingo_id", true)]

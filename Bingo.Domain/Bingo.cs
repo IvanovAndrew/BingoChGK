@@ -2,64 +2,85 @@
 
 public class Bingo : AggregateRoot
 {
-    public string Text { get; internal set;}
+    private readonly List<QuestionId> _questions;
+    
+    public BingoId BingoId { get; init; }
+    public BingoWord Word { get; private set;}
+    public IReadOnlyList<QuestionId> Questions => _questions;
 
-    internal Bingo(int id, string text, string? description)
+    private Bingo(BingoId id, BingoWord word)
     {
-        Id = id;
-        Text = text;
-        Description = description;
+        BingoId = id;
+        Id = id.Id;
+        Word = word;
+        _questions = new List<QuestionId>();
     }
     
-    public string? Description { get; private set; }
-
-    public string? InstantViewUrl { get; internal set; }
-
-    public void UpdateDescription(string description, long updatedBy)
+    public static Bingo Create(BingoId id, BingoWord word, UserId? createdBy = null, List<QuestionId>? questions = null)
     {
-        if (description.StartsWith("https://") || description.Contains("t.me"))
+        var bingo = new Bingo(id, word);
+        if (questions is { Count: > 0 })
         {
-            InstantViewUrl = description;
+            bingo.LoadQuestions(questions);
         }
-        else
-        {
-            Description = description;
-        }
+
+        return bingo;
+    }
+    
+    public Uri? InstantViewUrl { get; private set; }
+
+    public void Url(Uri? url, UserId? updatedBy = null)
+    {
+        if (url is null)
+            return;
         
-        AddEvent(new DescriptionUpdatedDomainEvent() {BingoId = Id, Bingo = Text, UpdatedBy = updatedBy});
+        InstantViewUrl = url;
+        if (updatedBy is {} user)
+        {
+            AddEvent(new DescriptionUpdatedDomainEvent() {BingoId = BingoId, Bingo = Word, UpdatedBy = user});
+        }
+    }
+
+    public void Url(string? url, UserId? updatedBy = null)
+    {
+        if (url == null)
+            return;
+
+        if (!url.StartsWith("https://") && !url.Contains("t.me")) return;
+        
+        Url(new Uri(url), updatedBy);
+    }
+
+    private void LoadQuestions(IReadOnlyList<QuestionId> questions)
+    {
+        _questions.AddRange(questions);
+    }
+
+    public void AttachQuestions(IReadOnlyList<QuestionId> questions)
+    {
+        LoadQuestions(questions);
+
+        AddEvent(new QuestionsAttachedDomainEvent(){BingoId = BingoId, QuestionIds = questions});
     }
 
     public override string ToString()
     {
-        return $"ID = {Id} Text = {Text}";
-    }
-}
-
-public class BingoBuilder
-{
-    private readonly int _id;
-    private readonly string _text;
-    private readonly string? _description;
-    private string? _instantUrl;
-
-    public BingoBuilder(int id, string text, string? description)
-    {
-        _id = id;
-        _text = text;
-        _description = description;
+        return $"ID = {Id} Text = {Word}";
     }
 
-    public BingoBuilder WithInstantViewUrl(string instantUrl)
+    public bool RemoveQuestion(QuestionId questionId, UserId deletedBy)
     {
-        _instantUrl = instantUrl;
-        return this;
-    }
+        var question = Questions.FirstOrDefault(q => q == questionId);
 
-    public Bingo Build()
-    {
-        return new Bingo(_id, _text, _description)
+        if (question != null)
         {
-            InstantViewUrl = _instantUrl
-        };
+            var result = _questions.Remove(question);
+            
+            AddEvent(new QuestionRemovedDomainEvent(){BingoId = BingoId, QuestionId = questionId, DeletedBy = deletedBy});
+            
+            return result;
+        }
+        
+        return false;
     }
 }

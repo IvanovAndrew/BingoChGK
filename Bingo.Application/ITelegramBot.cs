@@ -2,34 +2,46 @@
 
 public interface ITelegramBot
 {
-    Task<ITelegramMessage> SendTextMessageAsync(long chatId, string text, TelegramButton[]? buttons = null,
+    Task<int> SendTextMessageAsync(long chatId, string text, IReadOnlyCollection<MessageEntity>? entities = null, IReadOnlyList<Option>? buttons = null,
         int? replyToMessageId = null,
-        bool useMarkdown = false,
         CancellationToken cancellationToken = default);
     
-    Task<ITelegramMessage> EditTextMessageAsync(long chatId, int messageId, string text, TelegramButton[]? buttons = null,
-        bool useMarkdown = false,
+    Task<int> EditTextMessageAsync(long chatId, int messageId, string text, IReadOnlyCollection<MessageEntity>? entities = null, IReadOnlyList<Option>? buttons = null,
         CancellationToken cancellationToken = default);
 
-    Task EditMessageReplyMarkupAsync(long messageChatId, int messageId, TelegramButton[]? buttons,
+    Task EditMessageReplyMarkupAsync(long messageChatId, int messageId, IReadOnlyList<Option>? buttons,
         CancellationToken cancellationToken = default);
 
-    Task DeleteMessageAsync(long messageChatId, int messageId);
-    Task<ITelegramMessage> ForwardMessageAsync(long chatId, Uri message, CancellationToken cancellationToken = default);
+    Task DeleteMessageAsync(long messageChatId, int messageId, CancellationToken cancellationToken = default);
+    Task<int> ForwardMessageAsync(long chatId, Uri message, CancellationToken cancellationToken = default);
     //Task SetMyCommandsAsync(BotCommand[] botCommands);
+    
+    Task<int> SendRichMessageAsync(long chatId, string markdown, IReadOnlyList<RichPhoto>? photos = null,
+        IReadOnlyList<Option>? options = null, CancellationToken cancellationToken = default);
 
-    Task<ITelegramMessage> SendPhotoAsync(long chatId, Uri pictireUri, string? caption = null, bool useMarkdown = false,
-        TelegramButton[]? buttons = null, CancellationToken cancellationToken = default);
+    Task<int> EditRichMessageAsync(long chatId, int messageId, string markdown, IReadOnlyList<RichPhoto>? photos = null,
+        IReadOnlyList<Option>? options = null, CancellationToken cancellationToken = default);
+
+    Task<int> SendPhotoAsync(long chatId, Uri pictireUri, string? caption = null, IReadOnlyCollection<MessageEntity>? entities = null,
+        IReadOnlyList<Option>? buttons = null, CancellationToken cancellationToken = default);
 }
 
-public interface ITelegramMessage
+public enum MessageStyle
 {
-    public long ChatId { get; }
-    public int MessageId { get; }
+    Bold,
+    Italic,
+    Spoiler, SpoilerBold
 }
 
-public class TelegramMessage : ITelegramMessage
+public class MessageEntity
 {
-    public long ChatId { get; init; }
-    public int MessageId { get; init; }
+    public MessageStyle Type { get; set; }
+    public int Offset { get; set; }
+    public int Length { get; set; }
+}
+
+public class RichPhoto
+{
+    public string Id { get; init; }
+    public Uri Url { get; init; }
 }
