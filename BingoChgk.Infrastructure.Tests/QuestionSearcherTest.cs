@@ -13,11 +13,11 @@ public class QuestionSearcherTest
     
         var questions = await questionSearcher.GetQuestions(new SearchParameters(){Word = "Камелот", SearchInAnswers = true, SearchInComments = true});
         
-        Assert.Equal(19, questions.Count);
-        Assert.Equal(19, questions.Count(c => !string.IsNullOrEmpty(c.Answer)));
-        Assert.Equal(19, questions.Count(c => !string.IsNullOrEmpty(c.Text)));
-        Assert.Equal(19, questions.Count(c => c.Number != 0));
-        Assert.Equal(19, questions.Count(c => !string.IsNullOrEmpty(c.PackTitle)));
+        Assert.Equal(21, questions.Count);
+        Assert.Equal(21, questions.Count(c => !string.IsNullOrEmpty(c.Answer)));
+        Assert.Equal(21, questions.Count(c => !string.IsNullOrEmpty(c.Text)));
+        Assert.Equal(21, questions.Count(c => c.Number != 0));
+        Assert.Equal(21, questions.Count(c => !string.IsNullOrEmpty(c.PackTitle)));
     }
 
     [Fact]
@@ -27,11 +27,11 @@ public class QuestionSearcherTest
     
         var questions = await questionSearcher.GetQuestions(new SearchParameters(){Word = "ПЕН-клуб", SearchInAnswers = true, SearchInComments = true});
         
-        Assert.Equal(51, questions.Count);
-        Assert.Equal(51, questions.Count(c => !string.IsNullOrEmpty(c.Answer)));
-        Assert.Equal(51, questions.Count(c => !string.IsNullOrEmpty(c.Text)));
-        Assert.Equal(51, questions.Count(c => c.Number != 0));
-        Assert.Equal(51, questions.Count(c => !string.IsNullOrEmpty(c.PackTitle)));
+        Assert.Equal(52, questions.Count);
+        Assert.Equal(52, questions.Count(c => !string.IsNullOrEmpty(c.Answer)));
+        Assert.Equal(52, questions.Count(c => !string.IsNullOrEmpty(c.Text)));
+        Assert.Equal(52, questions.Count(c => c.Number != 0));
+        Assert.Equal(52, questions.Count(c => !string.IsNullOrEmpty(c.PackTitle)));
     }
     
     [Fact]
@@ -54,7 +54,7 @@ public class QuestionSearcherTest
             foreach (var question in questions) t.Add(question.GotQuestionId);
         }
         
-        Assert.Equal(54, t.Count);
+        Assert.Equal(60, t.Count);
     }
     
     [Fact]
@@ -94,7 +94,7 @@ public class QuestionSearcherTest
         var question = await questionSearcher.GetQuestionById(new QuestionId(72462));
         
         Assert.Contains("29 февраля", question.Answer);
-        Assert.Contains("Сахаров", question.Authors);
+        Assert.Contains("Константин Сахаров", question.Authors);
     }
      
     [Fact]

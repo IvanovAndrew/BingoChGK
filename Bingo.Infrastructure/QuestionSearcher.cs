@@ -1,5 +1,4 @@
 ﻿using Bingo.Domain;
-using HtmlAgilityPack;
 using Microsoft.Extensions.Logging;
 
 namespace Bingo.Infrastructure;
@@ -46,33 +45,14 @@ public class QuestionSearcher(ILogger<QuestionSearcher> logger) : IQuestionSearc
         string html = await response.Content.ReadAsStringAsync(cancellationToken);
         //_logger.LogInformation($"Response is {html}");
 
-        var htmlDoc = new HtmlDocument();
-        htmlDoc.LoadHtml(html);
-        var body = htmlDoc.DocumentNode.SelectSingleNode("//body");
-
-        IReadOnlyList<Question> questions = [];
-
-        if (body != null)
+        var json = QuestionFetcher.ExtractQuestionsArrayJson(html);
+        if (json is null)
         {
-            var scripts = body.SelectNodes("script");
-
-            if (scripts != null && scripts.Count > 0)
-            {
-                var lastScript = scripts.Last();
-                string scriptContent = lastScript.InnerText;
-
-                //var questionsJson = ExtractQuestionSubstring(scriptContent, Marker.MultipleQuestions);
-                var startIndex = scriptContent.IndexOf('{', scriptContent.IndexOf('{') + 1);
-                var endIndex = scriptContent.LastIndexOf('}', scriptContent.LastIndexOf('}') - 1);
-
-                var json = scriptContent.Substring(startIndex, endIndex - startIndex + 1);
-                json = json.Replace("\\\\\\\"", "\\\\\"").Replace("\\\"", "\"");
-
-                questions = QuestionJsonParser.ParseQuestions(json);
-            }
+            logger.LogWarning("No questions data on the search page ({Length} chars): {Url}", html.Length, url);
+            return [];
         }
 
-        return questions;
+        return QuestionJsonParser.ParseQuestions(json);
     }
 
     public async Task<IReadOnlyList<Question>> GetQuestions(IReadOnlyList<QuestionId> ids, CancellationToken cancellationToken = default)
