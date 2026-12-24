@@ -1,4 +1,3 @@
-using Bingo.Application;
 using Bingo.Domain;
 using Microsoft.Extensions.Logging;
 using Assert = Xunit.Assert;
@@ -10,7 +9,7 @@ public class QuestionSearcherTest
     [Fact]
     public async Task CheckCamelotBingo()
     {
-        var questionSearcher = TestTeletypeMigration.CreateQuestionSearcher();
+        var questionSearcher = Utils.CreateQuestionSearcher();
     
         var questions = await questionSearcher.GetQuestions(new SearchParameters(){Word = "Камелот", SearchInAnswers = true, SearchInComments = true});
         
@@ -24,7 +23,7 @@ public class QuestionSearcherTest
     [Fact]
     public async Task CheckPenClubBingo()
     {
-        var questionSearcher = TestTeletypeMigration.CreateQuestionSearcher();
+        var questionSearcher = Utils.CreateQuestionSearcher();
     
         var questions = await questionSearcher.GetQuestions(new SearchParameters(){Word = "ПЕН-клуб", SearchInAnswers = true, SearchInComments = true});
         
@@ -38,7 +37,7 @@ public class QuestionSearcherTest
     [Fact]
     public async Task Check4ClassicalRomans()
     {
-        var questionSearcher = TestTeletypeMigration.CreateQuestionSearcher();
+        var questionSearcher = Utils.CreateQuestionSearcher();
 
         var allQuestions = new List<IReadOnlyList<Question>>
         {
@@ -61,7 +60,7 @@ public class QuestionSearcherTest
     [Fact]
     public async Task LoadQuestionsWithHandout()
     {
-        var questionSearcher = TestTeletypeMigration.CreateQuestionService();
+        var questionSearcher = Utils.CreateQuestionService();
     
         var questions = await questionSearcher.GetLastQuestionsWithAdditionalMaterial(AdditionalMaterialType.Any);
         
@@ -71,7 +70,7 @@ public class QuestionSearcherTest
     [Fact]
     public async Task LoadQuestionsWithHandoutWithBlanks()
     {
-        var questionSearcher = TestTeletypeMigration.CreateQuestionService();
+        var questionSearcher = Utils.CreateQuestionService();
     
         var questions = await questionSearcher.GetLastQuestionsWithAdditionalMaterial(AdditionalMaterialType.Underscores);
         
@@ -81,7 +80,7 @@ public class QuestionSearcherTest
     [Fact]
     public async Task LoadQuestionsWithHandoutWithAsterisks()
     {
-        var questionSearcher = TestTeletypeMigration.CreateQuestionService();
+        var questionSearcher = Utils.CreateQuestionService();
     
         var questions = await questionSearcher.GetLastQuestionsWithAdditionalMaterial(AdditionalMaterialType.Asterisks);
         
@@ -91,7 +90,7 @@ public class QuestionSearcherTest
     [Fact]
     public async Task LoadById()
     {
-        var questionSearcher = TestTeletypeMigration.CreateQuestionSearcher();
+        var questionSearcher = Utils.CreateQuestionSearcher();
         var question = await questionSearcher.GetQuestionById(new QuestionId(72462));
         
         Assert.Contains("29 февраля", question.Answer);
@@ -101,7 +100,7 @@ public class QuestionSearcherTest
     [Fact]
     public async Task AppealedQuestion()
     {
-        var questionSearcher = TestTeletypeMigration.CreateQuestionSearcher();
+        var questionSearcher = Utils.CreateQuestionSearcher();
         var question = await questionSearcher.GetQuestionById(new QuestionId(51095));
         
         Assert.NotEmpty(question.Appeals);
