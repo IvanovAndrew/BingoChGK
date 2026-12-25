@@ -29,7 +29,7 @@ public class AddBingoCommandHandler(
         
         await chatUi.Send(command.ChatId, Screen.LoadingQuestions(), cancellationToken: cancellationToken);
 
-        var questionsToAdd = await questionService.SearchQuestions(bingoWord, cancellationToken: cancellationToken);
+        var questionsToAdd = await questionService.SearchQuestions(newBingo.EffectiveQuery, cancellationToken: cancellationToken);
         if (questionsToAdd.Count != 0)
         {
             newBingo.AttachQuestions(questionsToAdd.Select(q => q.GotQuestionId).ToList());

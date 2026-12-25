@@ -14,4 +14,7 @@ public class BingoDb : BaseModel
     
     [Column("instant_view_url")]
     public string? InstantViewUrl { get; set; }
+    
+    [Column("search_query")]
+    public string? SearchQuery { get; set; }
 }

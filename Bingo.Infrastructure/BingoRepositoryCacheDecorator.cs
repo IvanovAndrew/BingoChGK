@@ -9,7 +9,7 @@ public class BingoRepositoryCacheDecorator(IBingoRepository source, ILogger<Bing
 {
     private const string AllBingosKey = nameof(AllBingosKey);
 
-    public async Task<List<Domain.Bingo>> GetAllBingos(CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<Domain.Bingo>> GetAllBingos(CancellationToken cancellationToken)
     {
         if (Cache.Instance.TryGetValue(AllBingosKey, out Dictionary<BingoId, Domain.Bingo>? dictionary))
         {
@@ -46,7 +46,7 @@ public class BingoRepositoryCacheDecorator(IBingoRepository source, ILogger<Bing
         return result;
     }
 
-    public Task<List<BingoWord>> GetBingoSynonyms(BingoId bingoId, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<BingoSynonym>> GetBingoSynonyms(BingoId bingoId, CancellationToken cancellationToken)
         => source.GetBingoSynonyms(bingoId, cancellationToken);
 
     public async Task SaveBingo(Domain.Bingo bingo, CancellationToken cancellationToken)

@@ -17,10 +17,10 @@ public class BingoWord
     public static BingoWord Create(string? text)
     {
         if (string.IsNullOrWhiteSpace(text))
-            throw new WrongBingoNameException("Missing bingo text");
+            throw new InvalidBingoNameException("Missing bingo text");
         
         if (text.StartsWith("/"))
-            throw new WrongBingoNameException("Bingo can not start with /");
+            throw new InvalidBingoNameException("Bingo can not start with /");
 
         return new BingoWord() { Text = text.Trim() };
     }

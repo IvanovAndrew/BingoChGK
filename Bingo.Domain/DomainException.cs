@@ -6,10 +6,18 @@ public class DomainException : Exception
     {}
 }
 
-public class WrongBingoNameException : DomainException
+public class InvalidBingoNameException : DomainException
 {
-    public WrongBingoNameException(string message) : base(message)
+    public InvalidBingoNameException(string message) : base(message)
     {
         
+    }
+}
+
+public class InvalidQueryException : DomainException
+{
+    public InvalidQueryException(string message) : base(message)
+    {
+
     }
 }

@@ -11,7 +11,7 @@ public class QuestionSearcherTest
     {
         var questionSearcher = Utils.CreateQuestionSearcher();
     
-        var questions = await questionSearcher.GetQuestions(new SearchParameters(){Word = "Камелот", SearchInAnswers = true, SearchInComments = true});
+        var questions = await questionSearcher.GetQuestions(new SearchParameters(){SearchQuery = SearchQuery.FromString("Камелот"), SearchInAnswers = true, SearchInComments = true});
         
         Assert.Equal(21, questions.Count);
         Assert.Equal(21, questions.Count(c => !string.IsNullOrEmpty(c.Answer)));
@@ -25,7 +25,7 @@ public class QuestionSearcherTest
     {
         var questionSearcher = Utils.CreateQuestionSearcher();
     
-        var questions = await questionSearcher.GetQuestions(new SearchParameters(){Word = "ПЕН-клуб", SearchInAnswers = true, SearchInComments = true});
+        var questions = await questionSearcher.GetQuestions(new SearchParameters(){SearchQuery = SearchQuery.FromString("ПЕН-клуб"), SearchInAnswers = true, SearchInComments = true});
         
         Assert.Equal(52, questions.Count);
         Assert.Equal(52, questions.Count(c => !string.IsNullOrEmpty(c.Answer)));
@@ -108,7 +108,7 @@ public class QuestionSearcherTest
 
     private SearchParameters CreateSearchParameters(string word)
     {
-        return new SearchParameters() { Word = word, SearchInAnswers = true, SearchInComments = true };
+        return new SearchParameters() { SearchQuery = SearchQuery.FromString(word), SearchInAnswers = true, SearchInComments = true };
     }
 
     internal class LoggerStub<T> : ILogger<T>

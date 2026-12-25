@@ -1,0 +1,58 @@
+﻿namespace Bingo.Domain;
+
+public class SearchQuery : ValueObject<SearchQuery>
+{
+    internal static readonly SearchQuery Empty = new SearchQuery("");
+    public string Query { get; }
+    private SearchQuery(string query) => Query = query;
+
+    public static SearchQuery? FromString(string? text)
+    {
+        var query = text?.Trim();
+        if (string.IsNullOrWhiteSpace(query))
+            return null;
+        
+        if (query.StartsWith("/"))
+            throw new InvalidQueryException("Query can not start with /");
+
+        if (query.Length <= 4 && query.All(char.IsLetterOrDigit))
+        {
+            query = $"\"{query}\"";
+        }
+
+        return new SearchQuery(query);
+    }
+    
+    public static SearchQuery FromBingoWord(BingoWord bingoWord) => FromString(bingoWord.Text)!;
+
+    public override bool Equals(object? obj)
+    {
+        var other = obj as SearchQuery;
+        if (ReferenceEquals(other, null)) return false;
+        
+        return Query.Equals(other.Query);
+    }
+    
+    public override int GetHashCode() => Query.GetHashCode();
+    protected override bool EqualsCore(SearchQuery other)
+    {
+        return Query.Equals(other.Query);
+    }
+
+    protected override int GetHashCodeCore()
+    {
+        return HashCode.Combine(Query);
+    }
+
+    public static bool operator ==(SearchQuery one, SearchQuery two)
+    {
+        return one.Equals(two);
+    }
+
+    public static bool operator !=(SearchQuery one, SearchQuery two)
+    {
+        return !(one == two);
+    }
+
+    public override string ToString() => Query;
+}

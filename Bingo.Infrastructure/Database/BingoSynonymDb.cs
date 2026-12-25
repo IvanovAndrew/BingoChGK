@@ -7,8 +7,11 @@ namespace Bingo.Infrastructure.Database;
 public class BingoSynonymDb : BaseModel
 {
     [PrimaryKey("bingo_id", true)]
-    public int BingoId { get; set; }
+    public int BingoId { get; init; }
     
     [PrimaryKey("synonym", true)]
-    public string Synonym { get; set; }
+    public string Synonym { get; init; }
+    
+    [Column("search_query")]
+    public string? SearchQuery { get; set; }
 }

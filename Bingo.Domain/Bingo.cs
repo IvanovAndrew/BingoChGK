@@ -28,6 +28,7 @@ public class Bingo : AggregateRoot
     }
     
     public Uri? InstantViewUrl { get; private set; }
+    public SearchQuery? SearchQuery { get; private set; }
 
     public void Url(Uri? url, UserId? updatedBy = null)
     {
@@ -50,6 +51,10 @@ public class Bingo : AggregateRoot
         
         Url(new Uri(url), updatedBy);
     }
+    
+    public void OverrideSearchQuery(SearchQuery query) => SearchQuery = query;
+    public void ResetSearchQuery() => SearchQuery = null;
+    public SearchQuery EffectiveQuery => SearchQuery ?? SearchQuery.FromBingoWord(Word);
 
     private void LoadQuestions(IReadOnlyList<QuestionId> questions)
     {

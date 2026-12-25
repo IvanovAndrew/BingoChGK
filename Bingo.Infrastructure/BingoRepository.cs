@@ -9,7 +9,7 @@ namespace Bingo.Infrastructure;
 public class BingoRepository(Client db, IUnitOfWork unitOfWork, ILogger<BingoRepository> logger) : IBingoRepository
 {
     // Questions are intentionally not loaded here: the list is used only to pick or find a bingo
-    public async Task<List<Domain.Bingo>> GetAllBingos(CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<Domain.Bingo>> GetAllBingos(CancellationToken cancellationToken = default)
     {
         var response = await db.From<BingoDb>().Get(cancellationToken);
         return response.Models.Select(b => BingoMapper.ToDomain(b, [])).ToList();
@@ -35,11 +35,11 @@ public class BingoRepository(Client db, IUnitOfWork unitOfWork, ILogger<BingoRep
             : await GetBingoByID(new BingoId(synonym.Model.BingoId), cancellationToken);
     }
 
-    public async Task<List<BingoWord>> GetBingoSynonyms(BingoId bingoId, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<BingoSynonym>> GetBingoSynonyms(BingoId bingoId, CancellationToken cancellationToken = default)
     {
         var id = bingoId.Id;
         var response = await db.From<BingoSynonymDb>().Where(s => s.BingoId == id).Get(cancellationToken);
-        return response.Models.Select(m => BingoWord.Create(m.Synonym)).ToList();
+        return response.Models.Select(BingoSynonymMapper.ToDomain).ToList();
     }
 
     public async Task SaveBingo(Domain.Bingo bingo, CancellationToken cancellationToken = default)

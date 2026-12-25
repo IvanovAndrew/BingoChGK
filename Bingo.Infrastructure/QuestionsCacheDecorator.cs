@@ -11,11 +11,11 @@ public class QuestionsCacheDecorator(IQuestionSearcher searcher, ILogger logger)
         var cacheKey = $"search:{parameters}";
         if (Cache.Instance.TryGetValue(cacheKey, out IReadOnlyList<Question>? questions) && questions!.Count > 0)
         {
-            logger.LogInformation("Cache contains {Count} questions for {Word}", questions.Count, parameters.Word);
+            logger.LogInformation("Cache contains {Count} questions for {Word}", questions.Count, parameters.SearchQuery);
             return questions;
         }
 
-        logger.LogInformation("Cache miss for word {Word}", parameters.Word);
+        logger.LogInformation("Cache miss for word {Word}", parameters.SearchQuery);
         questions = await searcher.GetQuestions(parameters, cancellationToken);
         Cache.Instance.Set(cacheKey, questions, TimeSpan.FromMinutes(15));
         return questions;

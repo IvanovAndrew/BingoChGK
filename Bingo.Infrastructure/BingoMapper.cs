@@ -9,6 +9,7 @@ public static class BingoMapper
     {
         var bingo = Domain.Bingo.Create(new BingoId(bingoDb.Id), BingoWord.Create(bingoDb.Bingo), questions: questions);
         bingo.Url(bingoDb.InstantViewUrl);
+        bingo.OverrideSearchQuery(SearchQuery.FromString(bingoDb.SearchQuery));
         
         return bingo;
     }
@@ -19,7 +20,30 @@ public static class BingoMapper
         {
             Id = bingo.Id,
             Bingo = bingo.Word.Text,
-            InstantViewUrl = bingo.InstantViewUrl?.ToString()
+            InstantViewUrl = bingo.InstantViewUrl?.ToString(),
+            SearchQuery = bingo.SearchQuery?.Query
+        };
+    }
+}
+
+public static class BingoSynonymMapper
+{
+    public static BingoSynonym ToDomain(BingoSynonymDb bingoSynonymDb)
+    {
+        return new BingoSynonym
+        {
+            Word = BingoWord.Create(bingoSynonymDb.Synonym),
+            SearchQuery = SearchQuery.FromString(bingoSynonymDb.SearchQuery)
+        };
+    }
+    
+    public static BingoSynonymDb ToDbModel(BingoId bingoId, BingoSynonym bingoSynonym)
+    {
+        return new BingoSynonymDb()
+        {
+            BingoId = bingoId.Id,
+            Synonym = bingoSynonym.Word.Text,
+            SearchQuery = bingoSynonym.SearchQuery?.Query
         };
     }
 }

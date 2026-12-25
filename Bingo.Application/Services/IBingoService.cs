@@ -5,9 +5,9 @@ namespace Bingo.Application.Services;
 public interface IBingoService
 {
     Task<Domain.Bingo?> GetBingoById(BingoId bingoId, CancellationToken cancellationToken = default);
-    Task<List<Domain.Bingo>> GetAllBingos(CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<Domain.Bingo>> GetAllBingos(CancellationToken cancellationToken = default);
     Task<Domain.Bingo?> GetBingoByText(string bingoText, CancellationToken cancellationToken = default);
-    Task<List<BingoWord>> GetBingoSynonyms(BingoId bingoId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<BingoSynonym>> GetBingoSynonyms(BingoId bingoId, CancellationToken cancellationToken = default);
     Task SaveBingo(Domain.Bingo bingo, CancellationToken cancellationToken = default);
     Task UpdateBingo(Domain.Bingo bingo, CancellationToken cancellationToken = default);
 }
@@ -19,7 +19,7 @@ public class BingoService(IBingoRepository bingoRepository) : IBingoService
         return await bingoRepository.GetBingoByID(bingoId, cancellationToken);
     }
 
-    public Task<List<Domain.Bingo>> GetAllBingos(CancellationToken cancellationToken = default)
+    public Task<IReadOnlyList<Domain.Bingo>> GetAllBingos(CancellationToken cancellationToken = default)
     {
         return bingoRepository.GetAllBingos(cancellationToken);
     }
@@ -29,7 +29,7 @@ public class BingoService(IBingoRepository bingoRepository) : IBingoService
         return bingoRepository.GetBingoByText(bingoText, cancellationToken);
     }
 
-    public Task<List<BingoWord>> GetBingoSynonyms(BingoId bingoId, CancellationToken cancellationToken = default)
+    public Task<IReadOnlyList<BingoSynonym>> GetBingoSynonyms(BingoId bingoId, CancellationToken cancellationToken = default)
     {
         return bingoRepository.GetBingoSynonyms(bingoId, cancellationToken);
     }

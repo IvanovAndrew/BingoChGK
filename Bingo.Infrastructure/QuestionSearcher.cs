@@ -22,18 +22,9 @@ public class QuestionSearcher(ILogger<QuestionSearcher> logger) : IQuestionSearc
 
     public async Task<IReadOnlyList<Question>> GetQuestions(SearchParameters parameters, CancellationToken cancellationToken = default)
     {
-        var word = parameters.Word.Trim();
-        if (word.StartsWith('/'))
-        {
-            return [];
-        }
+        var word = parameters.SearchQuery;
 
-        if (word.Length is > 0 and <= 4 && !word.Contains(' '))
-        {
-            word += $"\"{word}\"";
-        }
-
-        var url = $"https://gotquestions.online/search?{parameters with { Word = word }}";
+        var url = $"https://gotquestions.online/search?{parameters with { SearchQuery = word }}";
         logger.LogInformation("Searching questions: {Url}", url);
 
         using var request = new HttpRequestMessage(HttpMethod.Get, url);

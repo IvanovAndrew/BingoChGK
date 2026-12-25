@@ -14,13 +14,13 @@ public class NewQuestionFinder(
     {
         var newQuestions = new List<Question>();
 
-        var mainQuestions = await questionService.SearchQuestions(bingo.Word, latestDate, cancellationToken);
+        var mainQuestions = await questionService.SearchQuestions(bingo.EffectiveQuery, latestDate, cancellationToken);
         newQuestions.AddRange(mainQuestions);
 
         var synonyms = await bingoRepository.GetBingoSynonyms(bingo.BingoId, cancellationToken);
         foreach (var synonym in synonyms)
         {
-            var synonymQuestions = await questionService.SearchQuestions(synonym, latestDate, cancellationToken);
+            var synonymQuestions = await questionService.SearchQuestions(synonym.EffectiveQuery, latestDate, cancellationToken);
             newQuestions.AddRange(synonymQuestions);
         }
 

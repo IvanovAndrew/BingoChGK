@@ -11,7 +11,7 @@ public record SearchParameters
 {
     private const string DateTimeMask = "yyyy-MM-dd";
 
-    public string Word { get; init; } = string.Empty;
+    public SearchQuery SearchQuery { get; init; } = SearchQuery.Empty;
     public bool SearchInText { get; init; }
     public bool SearchInComments { get; init; }
     public bool SearchInAnswers { get; init; }
@@ -28,9 +28,9 @@ public record SearchParameters
         var handouts = OnlyWithAdditionalMaterial ? B(true) : "all";
 
         var search = string.Empty;
-        if (!string.IsNullOrEmpty(Word))
+        if (SearchQuery != SearchQuery.Empty)
         {
-            search = $"search={Uri.EscapeDataString(Word)}&";
+            search = $"search={Uri.EscapeDataString(SearchQuery.Query)}&";
         }
         
         return $"{search}sSort={(SortByPublicationDate? "u" : "p")}Date&pSort=p&sortDirection=desc&editor=&solo=false&or=false&author=&fromD=0&toD=100&uD=true&fromTrueDL=0&toTrueDL=10&uDL=true&withdrawn=false&ansSearch={B(SearchInAnswers)}&textSearch={B(SearchInText)}&commSearch={B(SearchInComments)}&sourceSearch=false&startPlayed={startPlayed}&endPlayed={endPlayed}&type=questions&limit={Limit}&handouts={handouts}";

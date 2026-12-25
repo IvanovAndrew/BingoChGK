@@ -5,7 +5,7 @@ namespace BingoChgk.Tests;
 public class QuestionFetcherTest
 {
     [Fact]
-    public void T()
+    public void ExtractQuestionJson()
     {
         var html = """
                    <html class="light" style="color-scheme: light;"><head><style id="react-aria-pressable-style">@layer {

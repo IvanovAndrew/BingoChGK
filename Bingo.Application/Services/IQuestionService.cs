@@ -7,7 +7,7 @@ public interface IQuestionService
 {
     Task<Question?> GetQuestion(QuestionId questionId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<Question>> GetQuestions(BingoId bingoId, CancellationToken cancellationToken = default);
-    Task<IReadOnlyList<Question>> SearchQuestions(BingoWord word, DateOnly? dateSince = null, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<Question>> SearchQuestions(SearchQuery query, DateOnly? dateSince = null, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<Question>> GetLastQuestionsWithAdditionalMaterial(AdditionalMaterialType additionalMaterialType, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<Question>> GetQuestionsWithKeywords(string keyword, DateOnly today, CancellationToken cancellationToken = default);
 }
@@ -27,12 +27,12 @@ public class QuestionService(IQuestionSearcher questionSearcher, IQuestionReposi
         return await questionSearcher.GetQuestions(questionIds, cancellationToken);
     }
 
-    public async Task<IReadOnlyList<Question>> SearchQuestions(BingoWord word, DateOnly? dateSince = null, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<Question>> SearchQuestions(SearchQuery query, DateOnly? dateSince = null, CancellationToken cancellationToken = default)
     {
         return await questionSearcher.GetQuestions(
             new SearchParameters()
             {
-                Word = word.Text, 
+                SearchQuery = query, 
                 SearchInAnswers = true,
                 SearchInComments = true,
                 // MinValue means "nothing is known yet"; otherwise search strictly after the last known date
@@ -83,7 +83,7 @@ public class QuestionService(IQuestionSearcher questionSearcher, IQuestionReposi
         return await questionSearcher.GetQuestions(
             new SearchParameters()
             {
-                Word = keyword, 
+                SearchQuery = SearchQuery.FromString(keyword), 
                 SearchInText = true,
                 SearchInAnswers = false,
                 SearchInComments = false,
