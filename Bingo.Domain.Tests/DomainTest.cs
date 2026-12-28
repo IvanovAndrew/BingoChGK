@@ -1,6 +1,4 @@
-using Bingo.Domain;
-
-namespace BingoChgk.Domain.Tests;
+namespace Bingo.Domain.Tests;
 
 public class DomainTest
 {
@@ -23,7 +21,7 @@ public class DomainTest
         var q3 = userSession.SelectNextQuestion(domainRandomizer);
         
         // Assert
-        Assert.Equivalent(new []{1, 2, 3}, new []{q1, q2, q3});
+        Assert.Equivalent(new []{1, 2, 3}, new []{q1.Id, q2.Id, q3.Id});
     }
     
     [Fact]

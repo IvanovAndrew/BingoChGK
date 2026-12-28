@@ -42,6 +42,12 @@ public class BingoRepository(Client db, IUnitOfWork unitOfWork, ILogger<BingoRep
         return response.Models.Select(BingoSynonymMapper.ToDomain).ToList();
     }
 
+    public async Task<IReadOnlyList<(BingoId BingoId, string Text)>> GetAllSynonyms(CancellationToken cancellationToken = default)
+    {
+        var response = await db.From<BingoSynonymDb>().Get(cancellationToken);
+        return response.Models.Select(s => (new BingoId(s.BingoId), s.Synonym)).ToList();
+    }
+
     public async Task SaveBingo(Domain.Bingo bingo, CancellationToken cancellationToken = default)
     {
         await db.From<BingoDb>().Insert(BingoMapper.ToDbModel(bingo), cancellationToken: cancellationToken);

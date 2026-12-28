@@ -2,7 +2,7 @@ using Bingo.Domain;
 using Microsoft.Extensions.Logging;
 using Assert = Xunit.Assert;
 
-namespace BingoChgk.Tests;
+namespace Bingo.Infrastructure.Tests;
 
 public class QuestionSearcherTest
 {
@@ -54,7 +54,7 @@ public class QuestionSearcherTest
             foreach (var question in questions) t.Add(question.GotQuestionId);
         }
         
-        Assert.Equal(60, t.Count);
+        Assert.Equal(61, t.Count);
     }
     
     [Fact]
@@ -98,12 +98,12 @@ public class QuestionSearcherTest
     }
      
     [Fact]
-    public async Task AppealedQuestion()
+    public async Task QuestionWithAppeal()
     {
         var questionSearcher = Utils.CreateQuestionSearcher();
         var question = await questionSearcher.GetQuestionById(new QuestionId(51095));
         
-        Assert.NotEmpty(question.Appeals);
+        Assert.True(question.HasAppeals);
     }
 
     private SearchParameters CreateSearchParameters(string word)

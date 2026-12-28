@@ -28,7 +28,7 @@ public record SearchParameters
         var handouts = OnlyWithAdditionalMaterial ? B(true) : "all";
 
         var search = string.Empty;
-        if (SearchQuery != SearchQuery.Empty)
+        if (SearchQuery != null && SearchQuery != SearchQuery.Empty)
         {
             search = $"search={Uri.EscapeDataString(SearchQuery.Query)}&";
         }

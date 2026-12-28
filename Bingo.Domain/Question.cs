@@ -22,7 +22,7 @@ public class Question : ValueObject<Question>
     public List<int> Teams { get; set; }
     public List<int> CorrectAnswers { get; set; }
     public List<decimal> Complexity { get; set; }
-    public List<Appeal> Appeals { get; set; }
+    public bool HasAppeals { get; set; }
 
     protected override bool EqualsCore(Question other)
     {

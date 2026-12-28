@@ -46,6 +46,12 @@ public class SearchQuery : ValueObject<SearchQuery>
 
     public static bool operator ==(SearchQuery one, SearchQuery two)
     {
+        if (ReferenceEquals(one, null) && ReferenceEquals(two, null))
+            return true;
+        
+        if (ReferenceEquals(one, null) || ReferenceEquals(two, null))
+            return false;
+        
         return one.Equals(two);
     }
 

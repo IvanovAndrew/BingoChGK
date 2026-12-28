@@ -8,11 +8,11 @@ public class BingoSynonym : ValueObject<BingoSynonym>
     public SearchQuery EffectiveQuery => SearchQuery ?? SearchQuery.FromBingoWord(Word);
     protected override bool EqualsCore(BingoSynonym other)
     {
-        return Word.Equals(other.Word);
+        return (Word == other.Word) && (SearchQuery == other.SearchQuery);
     }
 
     protected override int GetHashCodeCore()
     {
-        return HashCode.Combine(Word);
+        return HashCode.Combine(Word, SearchQuery);
     }
 }

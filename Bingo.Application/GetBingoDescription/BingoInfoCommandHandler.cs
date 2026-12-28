@@ -27,8 +27,12 @@ public class GetBingoDescriptionCommandHandler(
             logger.LogInformation($"{nameof(GetBingoDescriptionCommandHandler)} User {user} can add bingo {canAddBingo}");
 
             var text = command.Text ?? string.Empty;
+            var suggestions = text.Length is > 0 and <= 100
+                ? await bingoLookupService.Suggest(text, cancellationToken)
+                : [];
             var screen = text.Length > 100
                 ? Screen.Retry("Bingo is too long. Enter your bingo again")
+                : suggestions.Count > 0 ? Screen.DidYouMean(suggestions, text, canAddBingo)
                 : canAddBingo ? Screen.AddBingo(text) : Screen.BingoNotFound(text);
             
             logger.LogInformation($"{nameof(GetBingoDescriptionCommandHandler)} Screen is {screen.Text}");

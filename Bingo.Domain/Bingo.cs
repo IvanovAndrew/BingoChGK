@@ -52,7 +52,7 @@ public class Bingo : AggregateRoot
         Url(new Uri(url), updatedBy);
     }
     
-    public void OverrideSearchQuery(SearchQuery query) => SearchQuery = query;
+    public void OverrideSearchQuery(SearchQuery? query) => SearchQuery = query;
     public void ResetSearchQuery() => SearchQuery = null;
     public SearchQuery EffectiveQuery => SearchQuery ?? SearchQuery.FromBingoWord(Word);
 

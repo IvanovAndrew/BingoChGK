@@ -1,9 +1,8 @@
 ﻿using Bingo.Application.Services;
 using Bingo.Domain;
-using Bingo.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace BingoChgk.Tests;
+namespace Bingo.Infrastructure.Tests;
 
 internal static class Utils
 {
