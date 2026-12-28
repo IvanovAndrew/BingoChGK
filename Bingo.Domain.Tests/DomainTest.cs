@@ -1,6 +1,4 @@
-using Bingo.Domain;
-
-namespace BingoChgk.Domain.Tests;
+namespace Bingo.Domain.Tests;
 
 public class DomainTest
 {

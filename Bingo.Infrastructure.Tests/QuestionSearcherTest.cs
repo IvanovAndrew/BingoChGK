@@ -1,8 +1,9 @@
 using Bingo.Domain;
+using BingoChgk.Tests;
 using Microsoft.Extensions.Logging;
 using Assert = Xunit.Assert;
 
-namespace BingoChgk.Tests;
+namespace Bingo.Infrastructure.Tests;
 
 public class QuestionSearcherTest
 {

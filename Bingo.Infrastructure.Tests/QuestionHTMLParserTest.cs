@@ -1,9 +1,8 @@
 ﻿using Bingo.Domain;
-using Bingo.Infrastructure;
 using HtmlAgilityPack;
 using Assert = Xunit.Assert;
 
-namespace BingoChgk.Tests;
+namespace Bingo.Infrastructure.Tests;
 
 public class QuestionHTMLParserTest
 {

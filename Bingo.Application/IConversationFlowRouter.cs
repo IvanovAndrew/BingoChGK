@@ -103,6 +103,7 @@ public class CommandRouter(ILogger<CommandRouter> logger) : ICommandRouter
             ["/bingo"] = (request, parameters) => new GetBingoDescriptionCommand()
                 { ChatId = request.ChatId, Text = request.Text.Replace("/bingo", string.Empty).Trim() }, 
             
+            ["/show"] = (request, parameters) => new GetBingoDescriptionCommand() { ChatId = request.ChatId, BingoId = parameters.BingoId },
             ["/question"] = (request, parameters) => new GetBingoQuestionCommand(){ChatId = request.ChatId, BingoId = parameters.BingoId, Today = parameters.Today},
             ["/deletequestion"] = (request, parameters) => new RemoveQuestionCommand(){ChatId = request.ChatId, BingoID = parameters.BingoId, QuestionID = parameters.QuestionId},
             ["/restartquestionsession"] = (request, parameters) => new RestartQuestionTrainingCommand(){ChatId = request.ChatId, BingoID = parameters.BingoId},

@@ -49,6 +49,9 @@ public class BingoRepositoryCacheDecorator(IBingoRepository source, ILogger<Bing
     public Task<IReadOnlyList<BingoSynonym>> GetBingoSynonyms(BingoId bingoId, CancellationToken cancellationToken)
         => source.GetBingoSynonyms(bingoId, cancellationToken);
 
+    public Task<IReadOnlyList<(BingoId BingoId, string Text)>> GetAllSynonyms(CancellationToken cancellationToken)
+        => source.GetAllSynonyms(cancellationToken);
+
     public async Task SaveBingo(Domain.Bingo bingo, CancellationToken cancellationToken)
     {
         await source.SaveBingo(bingo, cancellationToken);

@@ -9,6 +9,8 @@ public interface IBingoLookupService
         BingoId? bingoId, 
         string? text,
         CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<Domain.Bingo>> Suggest(string text, CancellationToken cancellationToken);
 }
 
 public record BingoLookupResult(Domain.Bingo? Bingo)
@@ -40,5 +42,19 @@ public class BingoLookupService(
         }
 
         return new BingoLookupResult(bingo);
+    }
+
+    public async Task<IReadOnlyList<Domain.Bingo>> Suggest(string text, CancellationToken cancellationToken)
+    {
+        var bingos = await bingoRepository.GetAllBingos(cancellationToken);
+        var synonyms = await bingoRepository.GetAllSynonyms(cancellationToken);
+        var byId = bingos.ToDictionary(b => b.BingoId);
+
+        var candidates = bingos.Select(b => (b.BingoId, b.Word.Text)).Concat(synonyms);
+
+        return FuzzyMatcher.FindClosest(text, candidates)
+            .Where(byId.ContainsKey)
+            .Select(id => byId[id])
+            .ToList();
     }
 }

@@ -18,6 +18,7 @@ public class Option
     private Option(){}
     
     public static Option Skip(string text = "OK") => new() { Text = text, Callback = "/skip" };
+    public static Option ShowBingo(BingoId bingoId, string text) => new() { Text = text, Callback = $"/show {bingoId.Id}" };
     public static Option ShowAQuestion(BingoId bingoId, string text = "Show a question") => new Option() { Text = text, Callback = $"/question {bingoId.Id}"};
 
     public static Option EditDescription(BingoId bingoId, string text = "Edit the description") => new() { Text = text, Callback = $"/editdescription {bingoId.Id}" };
@@ -43,7 +44,7 @@ public class Screen
     
     internal static RequestParameters Extract(string text)
     {
-        if (text.StartsWith("/question") || text.StartsWith("/editdescription") || text.StartsWith("/restartquestionsession"))
+        if (text.StartsWith("/show") || text.StartsWith("/question") || text.StartsWith("/editdescription") || text.StartsWith("/restartquestionsession"))
         {
             var bingoIdAsText = text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Last();
 
@@ -98,6 +99,25 @@ public class Screen
         };
     }
     
+    public static Screen DidYouMean(IReadOnlyList<Domain.Bingo> suggestions, string bingoText, bool canAddBingo)
+    {
+        var options = suggestions
+            .Select(b => Option.ShowBingo(b.BingoId, b.Word.Text.Trim('"')))
+            .ToList();
+
+        if (canAddBingo)
+            options.Add(Option.AddBingo(bingoText, "Add as a new one"));
+
+        options.Add(Option.Skip("No"));
+
+        return new Screen()
+        {
+            Text = $"Bingo {bingoText} is not found. Did you mean:",
+            Options = options,
+            Action = MessageAction.None,
+        };
+    }
+
     public static Screen QuestionsNotFound()
     {
         return new Screen()
