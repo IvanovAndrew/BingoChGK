@@ -32,7 +32,7 @@ public class CustomDateTimeConverter : JsonConverter<DateTime>
 }
 
 
-public static class QuestionJsonParser
+internal static class QuestionJsonParser
 {
     private static JsonSerializerOptions Options = new JsonSerializerOptions
     {
@@ -80,9 +80,7 @@ public static class QuestionJsonParser
                     .Where(c => c.HasValue)
                     .Select(c => c!.Value)
                     .ToList(),
-                Appeals = (question.appeals ?? [])
-                    .Select(a => new Domain.Appeal(){ToRemoveQuestion = a.Type == "R", Accepted = a.Status == "A", Comment = a.Comment})
-                    .ToList()
+                HasAppeals = question.hasAppeals,
             };
 
         // Новый формат ответа не содержит endDate на верхнем уровне - берём дату окончания пакета.
@@ -156,8 +154,8 @@ public class JsonQuestion
     public List<PersonInfo> authors { get; set; }
     public List<PersonInfo> editors { get; set; }
     public Tour tour { get; set; }
-    public List<object> controversials { get; set; }
-    public List<Appeal> appeals { get; set; }
+    public bool hasControversials { get; set; }
+    public bool hasAppeals { get; set; }
     public int totalLikes { get; set; }
     public int totalDislikes { get; set; }
     
