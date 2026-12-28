@@ -1,4 +1,5 @@
-﻿using Bingo.Domain;
+﻿using System.Text;
+using Bingo.Domain;
 
 namespace Bingo.Application;
 
@@ -105,7 +106,8 @@ public class Screen
             .Select(b => Option.ShowBingo(b.BingoId, b.Word.Text.Trim('"')))
             .ToList();
 
-        if (canAddBingo)
+        const int MaxBytes = 64;
+        if (canAddBingo && Encoding.UTF8.GetByteCount($"/add {bingoText}") <= MaxBytes)
             options.Add(Option.AddBingo(bingoText, "Add as a new one"));
 
         options.Add(Option.Skip("No"));

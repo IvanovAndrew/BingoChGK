@@ -1,6 +1,6 @@
 ﻿using Bingo.Infrastructure;
 
-namespace BingoChgk.Tests;
+namespace Bingo.Infrastructure.Tests;
 
 public class QuestionFetcherTest
 {

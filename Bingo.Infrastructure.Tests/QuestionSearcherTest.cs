@@ -1,5 +1,4 @@
 using Bingo.Domain;
-using BingoChgk.Tests;
 using Microsoft.Extensions.Logging;
 using Assert = Xunit.Assert;
 
