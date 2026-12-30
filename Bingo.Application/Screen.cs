@@ -25,6 +25,7 @@ public class Option
     public static Option EditDescription(BingoId bingoId, string text = "Edit the description") => new() { Text = text, Callback = $"/editdescription {bingoId.Id}" };
 
     public static Option AddBingo(string bingoText, string text = "Add a bingo") => new() { Text = text, Callback = $"/add {bingoText}" };
+    public static Option OpenTraining(string text = "Open training") => new() { Text = text, Callback = "/train" };
     public static Option ShowRandomBingo(string text) => new Option(){Text = text, Callback =  "/random" };
     public static Option DeleteQuestion(BingoId bingoId, QuestionId questionId, string text) => new() { Text = text, Callback = $"/deletequestion {questionId.Id} bingo {bingoId.Id}"};
     public static Option ShowNextQuestionWithAdditionalMaterial(string text, AdditionalMaterialType type) => new() { Text = text, Callback = type == AdditionalMaterialType.OnlyImages? "/additional_image" : (type == AdditionalMaterialType.OnlyText? "/additional_text" : "/additional")};

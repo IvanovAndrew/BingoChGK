@@ -119,6 +119,8 @@ public class CommandRouter(ILogger<CommandRouter> logger) : ICommandRouter
             ["/paired_consonants"] = (request, parameters) => new GetQuestionWithAKeywordCommand() { ChatId = request.ChatId, Today = parameters.Today, Keyword = Keywords.PairedConsonants},
             ["/small_change"] = (request, parameters) => new GetQuestionWithAKeywordCommand() { ChatId = request.ChatId, Today = parameters.Today, Keyword = Keywords.SmallQuestionChange},
 
+            ["/train"] = (request, parameters) => new SendTrainingCommand() { ChatId = request.ChatId },
+
             ["/subscribe"] = (request, parameters) => new SubscribeCommand() { ChatId = request.ChatId },
             ["/unsubscribe"] = (request, parameters) => new UnsubscribeCommand() { ChatId = request.ChatId },
             
