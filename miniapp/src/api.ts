@@ -4,6 +4,7 @@ export interface Question {
   answer: string; acceptedAnswer?: string; notAcceptedAnswer?: string;
   comment?: string; commentPictureUrl?: string;
   authors?: string[]; sources?: string[];
+  split?: boolean | null;
 }
 export interface QuestionsResponse { canDelete: boolean; questions: Question[] }
 
@@ -37,6 +38,12 @@ async function request(path: string, method = 'GET', signal?: AbortSignal) {
 
 export const getQuestions = (bingoId: number, signal?: AbortSignal): Promise<QuestionsResponse> =>
   request(`/bingos/${bingoId}/questions`, 'GET', signal).then(r => r.json());
+
+export const getTraining = (mode: string, signal?: AbortSignal): Promise<QuestionsResponse> =>
+  request(`/training/${mode}`, 'GET', signal).then(r => r.json());
+
+export const getLinked = (first: string, second: string, signal?: AbortSignal): Promise<QuestionsResponse> =>
+  request(`/link?${new URLSearchParams({ first, second })}`, 'GET', signal).then(r => r.json());
 
 export const deleteQuestion = (bingoId: number, id: number) =>
   request(`/bingos/${bingoId}/questions/${id}`, 'DELETE');

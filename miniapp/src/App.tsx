@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {deleteQuestion, getQuestions, tg, type Question, confirmAction} from './api';
+import {deleteQuestion, getQuestions, getTraining, getLinked, tg, type Question, type QuestionsResponse, confirmAction} from './api';
 
 const bingoId = Number(new URLSearchParams(location.search).get('bingoId'));
 
@@ -12,7 +12,69 @@ function shuffle<T>(items: T[]): T[] {
   return result;
 }
 
+type Loader = (signal: AbortSignal) => Promise<QuestionsResponse>;
+// training: unseen questions go first; ranked: questions with a split pair go first
+type Order = 'bingo' | 'training' | 'ranked';
+
+const modes = [
+  ['additional', 'С раздаткой'], ['images', 'Раздатка изображение'], ['texts', 'Раздатка текст'],
+  ['paired_consonants', 'Парные согласные'], ['small_change', 'Мы немного изменили'],
+  ['anagram', 'Анаграмма'],
+];
+
+const seenKey = () => `seen:${new Date().toDateString()}`;
+function readSeen(): number[] {
+  try { return JSON.parse(localStorage.getItem(seenKey()) ?? '[]'); } catch { return []; }
+}
+function markSeen(id: number) {
+  try { localStorage.setItem(seenKey(), JSON.stringify([...new Set([...readSeen(), id])])); } catch { /* storage is optional */ }
+}
+
+function arrange(questions: Question[], order: Order): Question[] {
+  const mixed = shuffle(questions);
+  if (order === 'ranked') return mixed.sort((a, b) => Number(b.split) - Number(a.split));
+  if (order === 'bingo') return mixed;
+  const seen = new Set(readSeen());
+  return mixed.sort((a, b) => Number(seen.has(a.id)) - Number(seen.has(b.id)));
+}
+
 export default function App() {
+  const [feed, setFeed] = useState<{ load: Loader; order: Order }>();
+  const [first, setFirst] = useState('');
+  const [second, setSecond] = useState('');
+
+  useEffect(() => { tg.ready(); tg.expand(); }, []);
+
+  if (bingoId) return <Feed load={signal => getQuestions(bingoId, signal)} order="bingo" />;
+
+  if (feed)
+    return <Feed {...feed} onBack={() => setFeed(undefined)} />;
+
+  const a = first.trim(), b = second.trim();
+  return (
+    <main>
+      <h1>Training</h1>
+      <div className="menu">
+        {modes.map(([mode, label]) => (
+          <button key={mode} onClick={() => setFeed({ load: s => getTraining(mode, s), order: 'training' })}>{label}</button>
+        ))}
+      </div>
+      <h1>Тренировать связь</h1>
+      <form className="menu" onSubmit={e => {
+        e.preventDefault();
+        setFeed({ load: s => getLinked(a, b, s), order: 'ranked' });
+      }}>
+        <input placeholder="корова" value={first} maxLength={60} onChange={e => setFirst(e.target.value)} />
+        <input placeholder="оспа" value={second} maxLength={60} onChange={e => setSecond(e.target.value)} />
+        <button disabled={a.length < 2 || b.length < 2}>Find questions</button>
+      </form>
+    </main>
+  );
+}
+
+function Feed({ load: loader, order, onBack }: { load: Loader; order: Order; onBack?: () => void }) {
+  // The first loader wins: a new feed is a new component instance
+  const source = useRef(loader);
   const [questions, setQuestions] = useState<Question[]>();
   const [canDelete, setCanDelete] = useState(false);
   const [index, setIndex] = useState(0);
@@ -27,29 +89,34 @@ export default function App() {
     const current = (controller.current = new AbortController());
     setError('');
     setLoading(true);
-    getQuestions(bingoId, current.signal)
-      .then(r => { setQuestions(shuffle(r.questions)); setCanDelete(r.canDelete); })
+    source.current(current.signal)
+      .then(r => { setQuestions(arrange(r.questions, order)); setCanDelete(r.canDelete); })
       .catch((e: Error) => { if (!current.signal.aborted) setError(e.message); })
       .finally(() => { if (controller.current === current) setLoading(false); });
-  }, []);
+  }, [order]);
 
-  useEffect(() => { tg.ready(); tg.expand(); load(); return () => controller.current?.abort(); }, [load]);
+  useEffect(() => { load(); return () => controller.current?.abort(); }, [load]);
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [index]);
+  const currentId = questions?.[index]?.id;
+  useEffect(() => { if (order === 'training' && currentId) markSeen(currentId); }, [order, currentId]);
+
+  const back = onBack && <button className="back" onClick={onBack}>← Menu</button>;
 
   const cancel = () => { controller.current?.abort(); setLoading(false); };
 
   if (!questions)
     return (
       <main>
+        {back}
         <p>{loading ? 'Loading questions…' : error || 'Loading canceled.'}</p>
         <button onClick={loading ? cancel : load}>{loading ? 'Cancel' : 'Retry'}</button>
       </main>
     );
 
   const q = questions[index];
-  if (!q) return <main><p>There are no questions for this bingo.</p></main>;
+  if (!q) return <main>{back}<p>No questions found.</p></main>;
 
   const remove = () => confirmAction('Delete this question from the bingo?', async ok => {
     if (!ok) return;
@@ -70,6 +137,7 @@ export default function App() {
   return (
     <>
       <main>
+        {back}
         <QuestionView key={q.id} q={q} />
         {error && <p role="alert">{error}</p>}
       </main>
@@ -92,6 +160,7 @@ function QuestionView({ q }: { q: Question }) {
       <header>
         <strong>{q.packTitle}</strong>
         <div className="hint">{date}</div>
+        {q.split != null && <div className="hint">{q.split ? 'Слова в разных частях вопроса и ответа' : 'Слова по одну сторону'}</div>}
       </header>
       <h1>Вопрос {q.number}</h1>
       {q.additionalMaterialText && <blockquote>{q.additionalMaterialText}</blockquote>}
