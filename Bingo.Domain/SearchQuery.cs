@@ -23,6 +23,10 @@ public class SearchQuery : ValueObject<SearchQuery>
         return new SearchQuery(query);
     }
     
+    // Without the exact-form quoting of short words: the caller filters the results itself
+    public static SearchQuery Inflected(string text) =>
+        new(text.Contains(' ') ? $"\"{text}\"" : text);
+
     public static SearchQuery FromBingoWord(BingoWord bingoWord) => FromString(bingoWord.Text)!;
 
     public override bool Equals(object? obj)

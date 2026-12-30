@@ -151,6 +151,9 @@ public class TelegramBotImpl : ITelegramBot
             return InlineKeyboardButton.WithWebApp(button.Text, new WebAppInfo { Url = url });
         }
 
+        if (chatId > 0 && !string.IsNullOrEmpty(_miniAppUrl) && callback == "/train")
+            return InlineKeyboardButton.WithWebApp(button.Text, new WebAppInfo { Url = _miniAppUrl });
+
         return InlineKeyboardButton.WithCallbackData(button.Text, callback);
     }
 }

@@ -21,3 +21,9 @@ nav {
   padding: 12px 8px calc(12px + env(safe-area-inset-bottom));
   background: var(--tg-theme-secondary-bg-color, Canvas);
 }
+.menu { display: flex; flex-direction: column; gap: 8px; }
+.back { margin-bottom: 12px; }
+input {
+  font: inherit; padding: 10px 12px; border-radius: 10px;
+  border: 1px solid var(--tg-theme-hint-color, GrayText); background: transparent; color: inherit;
+}
