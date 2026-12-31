@@ -6,7 +6,7 @@ public class SearchQuery : ValueObject<SearchQuery>
     public string Query { get; }
     private SearchQuery(string query) => Query = query;
 
-    public static SearchQuery? FromString(string? text)
+    public static SearchQuery? FromString(string? text, bool exactText = false)
     {
         var query = text?.Trim();
         if (string.IsNullOrWhiteSpace(query))
@@ -15,7 +15,7 @@ public class SearchQuery : ValueObject<SearchQuery>
         if (query.StartsWith("/"))
             throw new InvalidQueryException("Query can not start with /");
 
-        if (query.Length <= 4 && query.All(char.IsLetterOrDigit))
+        if (exactText || query.Length <= 4 && query.All(char.IsLetterOrDigit))
         {
             query = $"\"{query}\"";
         }

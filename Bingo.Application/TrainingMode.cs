@@ -16,8 +16,8 @@ public record TrainingMode(string Key, string Title, SearchParameters Parameters
         Keyword("occasionalism", Keywords.Occasionalism.MakeTheFirstLetterCapital(), Keywords.Occasionalism, inText: true),
         Keyword("neologism", Keywords.Neologism.MakeTheFirstLetterCapital(), Keywords.Neologism, inText: true),
         Keyword("adjacent_letters", Keywords.NeighbourLetters.MakeTheFirstLetterCapital(), Keywords.NeighbourLetters, inText: true),
-        Keyword("the_same_letter", Keywords.TheSameLetter.MakeTheFirstLetterCapital(), Keywords.TheSameLetter, inText: true),
-        Keyword("short_answer", Keywords.ShortAnswer.MakeTheFirstLetterCapital(), Keywords.ShortAnswer, inText: true),
+        Keyword("the_same_letter", Keywords.TheSameLetter.MakeTheFirstLetterCapital(), Keywords.TheSameLetter, inText: true, exactText:true),
+        Keyword("short_answer", Keywords.ShortAnswer.MakeTheFirstLetterCapital(), Keywords.ShortAnswer, inText: true, exactText:true),
     ];
 
     private static SearchParameters Handout() => new()
@@ -29,14 +29,15 @@ public record TrainingMode(string Key, string Title, SearchParameters Parameters
     };
 
     private static TrainingMode Keyword(string key, string title, string keyword,
-        bool inText = false, bool inComments = false) =>
+        bool inText = false, bool inComments = false, bool exactText = false) =>
         new(key, title, new SearchParameters
         {
-            SearchQuery = SearchQuery.FromString(keyword)!,
+            SearchQuery = SearchQuery.FromString(keyword, exactText)!,
             SearchInText = inText,
             SearchInAnswers = false,
             SearchInComments = inComments,
             SortByPublicationDate = true,
+            StartPlayed = new DateOnly(2015, 1, 1),
             Limit = 300,
         });
 }
