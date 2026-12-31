@@ -10,7 +10,7 @@ public interface IQuestionService
     Task<IReadOnlyList<Question>> SearchQuestions(SearchQuery query, DateOnly? dateSince = null, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<Question>> GetLastQuestionsWithAdditionalMaterial(AdditionalMaterialType additionalMaterialType, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<Question>> GetQuestionsWithKeywords(string keyword, DateOnly today, CancellationToken cancellationToken = default);
-    Task<IReadOnlyList<Question>> GetQuestionsWithAnagram(CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<Question>> GetTrainingQuestions(TrainingMode mode, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<(Question Question, bool Split)>> GetLinkedQuestions(string first, string second, CancellationToken cancellationToken = default);
 }
 
@@ -94,16 +94,11 @@ public class QuestionService(IQuestionSearcher questionSearcher, IQuestionReposi
             }, cancellationToken);
     }
 
-    public async Task<IReadOnlyList<Question>> GetQuestionsWithAnagram(CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<Question>> GetTrainingQuestions(TrainingMode mode, CancellationToken cancellationToken = default)
     {
-        return await questionSearcher.GetQuestions(
-            new SearchParameters
-            {
-                SearchQuery = SearchQuery.FromString(Keywords.Anagram),
-                SearchInComments = true,
-                SortByPublicationDate = true,
-                Limit = 300,
-            }, cancellationToken);
+        var questions = await questionSearcher.GetQuestions(mode.Parameters, cancellationToken);
+
+        return mode.Filter is null ? questions : questions.Where(mode.Filter).ToList();
     }
 
     public async Task<IReadOnlyList<(Question Question, bool Split)>> GetLinkedQuestions(string first, string second, CancellationToken cancellationToken = default)

@@ -39,6 +39,11 @@ async function request(path: string, method = 'GET', signal?: AbortSignal) {
 export const getQuestions = (bingoId: number, signal?: AbortSignal): Promise<QuestionsResponse> =>
   request(`/bingos/${bingoId}/questions`, 'GET', signal).then(r => r.json());
 
+export type TrainingMode = { key: string; title: string };
+
+export const getTrainingModes = (): Promise<TrainingMode[]> =>
+  request('/training', 'GET').then(r => r.json());
+
 export const getTraining = (mode: string, signal?: AbortSignal): Promise<QuestionsResponse> =>
   request(`/training/${mode}`, 'GET', signal).then(r => r.json());
 

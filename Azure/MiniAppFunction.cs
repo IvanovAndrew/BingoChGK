@@ -1,3 +1,4 @@
+using Bingo.Application;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -74,6 +75,13 @@ public class MiniAppFunction(
         }
     }
 
+    [Function("MiniAppTrainingModes")]
+    public Task<IActionResult> TrainingModes(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "training")] HttpRequest req,
+        CancellationToken hostToken) =>
+        Respond(req, hostToken, _ => Task.FromResult<IActionResult>(
+            new OkObjectResult(TrainingMode.All.Select(m => new { m.Key, m.Title }))));
+
     [Function("MiniAppTraining")]
     public Task<IActionResult> Training(
         [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "training/{mode}")] HttpRequest req,
@@ -81,20 +89,10 @@ public class MiniAppFunction(
         CancellationToken hostToken) =>
         Respond(req, hostToken, async ct =>
         {
-            Task<IReadOnlyList<Question>>? search = mode switch
-            {
-                "additional" => questionService.GetLastQuestionsWithAdditionalMaterial(AdditionalMaterialType.Any, ct),
-                "images" => questionService.GetLastQuestionsWithAdditionalMaterial(AdditionalMaterialType.OnlyImages, ct),
-                "texts" => questionService.GetLastQuestionsWithAdditionalMaterial(AdditionalMaterialType.OnlyText, ct),
-                "paired_consonants" => questionService.GetQuestionsWithKeywords(Keywords.PairedConsonants, DateOnly.FromDateTime(DateTime.Today), ct),
-                "small_change" => questionService.GetQuestionsWithKeywords(Keywords.SmallQuestionChange, DateOnly.FromDateTime(DateTime.Today), ct),
-                "anagram" => questionService.GetQuestionsWithAnagram(ct),
-                _ => null
-            };
+            var training = TrainingMode.All.FirstOrDefault(m => m.Key == mode);
+            if (training is null) return new NotFoundResult();
 
-            if (search is null) return new NotFoundResult();
-
-            var list = await search;
+            var list = await questionService.GetTrainingQuestions(training, ct);
             return new OkObjectResult(new { canDelete = false, questions = list.Select(q => ToDto(q)) });
         });
 

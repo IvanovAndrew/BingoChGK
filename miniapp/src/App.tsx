@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {deleteQuestion, getQuestions, getTraining, getLinked, tg, type Question, type QuestionsResponse, confirmAction} from './api';
+import {deleteQuestion, getQuestions, getTraining, getTrainingModes, getLinked, type TrainingMode, tg, type Question, type QuestionsResponse, confirmAction} from './api';
 
 const bingoId = Number(new URLSearchParams(location.search).get('bingoId'));
 
@@ -16,11 +16,6 @@ type Loader = (signal: AbortSignal) => Promise<QuestionsResponse>;
 // training: unseen questions go first; ranked: questions with a split pair go first
 type Order = 'bingo' | 'training' | 'ranked';
 
-const modes = [
-  ['additional', 'С раздаткой'], ['images', 'Раздатка изображение'], ['texts', 'Раздатка текст'],
-  ['paired_consonants', 'Парные согласные'], ['small_change', 'Мы немного изменили'],
-  ['anagram', 'Анаграмма'],
-];
 
 const seenKey = () => `seen:${new Date().toDateString()}`;
 function readSeen(): number[] {
@@ -43,7 +38,14 @@ export default function App() {
   const [first, setFirst] = useState('');
   const [second, setSecond] = useState('');
 
-  useEffect(() => { tg.ready(); tg.expand(); }, []);
+  const [modes, setModes] = useState<TrainingMode[]>([]);
+  const [modesError, setModesError] = useState('');
+
+  useEffect(() => {
+    tg.ready();
+    tg.expand();
+    if (!bingoId) getTrainingModes().then(setModes).catch((e: Error) => setModesError(e.message));
+  }, []);
 
   if (bingoId) return <Feed load={signal => getQuestions(bingoId, signal)} order="bingo" />;
 
@@ -54,9 +56,10 @@ export default function App() {
   return (
     <main>
       <h1>Training</h1>
+      {modesError && <p role="alert">{modesError}</p>}
       <div className="menu">
-        {modes.map(([mode, label]) => (
-          <button key={mode} onClick={() => setFeed({ load: s => getTraining(mode, s), order: 'training' })}>{label}</button>
+        {modes.map(({ key, title }) => (
+          <button key={key} onClick={() => setFeed({ load: s => getTraining(key, s), order: 'training' })}>{title}</button>
         ))}
       </div>
       <h1>Тренировать связь</h1>
