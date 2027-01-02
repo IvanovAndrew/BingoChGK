@@ -25,11 +25,15 @@ var host = new HostBuilder()
 
         var databaseOptions = new SupabaseOptions()
         {
-            Schema = "chgk",
+            Schema = "bingobot",
         };
         var dbClient = new Supabase.Client(
             Environment.GetEnvironmentVariable("SUPABASE_URL"),
             Environment.GetEnvironmentVariable("SUPABASE_KEY"), databaseOptions);
+        dbClient.InitializeAsync().GetAwaiter().GetResult();
+        dbClient.Auth.SignIn(
+            Environment.GetEnvironmentVariable("SUPABASE_EMAIL"),
+            Environment.GetEnvironmentVariable("SUPABASE_PASSWORD")).GetAwaiter().GetResult();
         
         services.AddSingleton(dbClient);
         services.AddSingleton<IUserService, UserService>();

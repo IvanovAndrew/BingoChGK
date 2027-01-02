@@ -1,6 +1,5 @@
-﻿using Postgrest.Attributes;
-using Postgrest.Models;
-
+﻿using Supabase.Postgrest.Attributes;
+using Supabase.Postgrest.Models;
 namespace Bingo.Infrastructure.Database;
 
 [Table("bingo_question")]
